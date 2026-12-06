@@ -51,16 +51,16 @@
   <!-- TABS -->
   <div class="max-w-[1600px] mx-auto px-4 flex gap-1 border-t border-slate-100 bg-slate-50/70 overflow-x-auto">
     <button onclick="switchTab('jadwal')" id="tab-jadwal" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 bg-white">
-      1. Jadwal &amp; Penempatan
+1. Jadwal &amp; Penempatan
     </button>
     <button onclick="switchTab('staf')" id="tab-staf" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
-      2. Staf, Absen &amp; Resign
+2. Staf, Absen &amp; Resign
     </button>
     <button onclick="switchTab('handover')" id="tab-handover" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
-      3. HandOver Shift Lab
+3. HandOver Shift Lab
     </button>
     <button onclick="switchTab('data')" id="tab-data" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
-      4. Admin, Import/Export &amp; Pengaturan
+4. Admin, Import/Export &amp; Pengaturan
     </button>
   </div>
 </header>
@@ -362,12 +362,19 @@
     <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 rounded-lg">
       <div class="font-semibold text-slate-700">Tukar / Ganti Dinas di Tanggal Ini (Opsional)</div>
       <div class="grid grid-cols-2 gap-2">
-        <select id="swapModeSelect" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+        <select id="swapModeSelect" onchange="syncSwapControls()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
           <option value="">-- Tanpa Tukar/Ganti --</option>
           <option value="TUKAR">TUKAR (Saling tukar shift)</option>
           <option value="GANTI">GANTI (Partner ganti dinas)</option>
+          <option value="TANPA_PENGGANTI_L">Tanpa Pengganti — L (Libur)</option>
+          <option value="TANPA_PENGGANTI_IZN">Tanpa Pengganti — Izin (IZN)</option>
+          <option value="TANPA_PENGGANTI_SKT">Tanpa Pengganti — Sakit (SKT)</option>
+          <option value="TANPA_PENGGANTI_CT">Tanpa Pengganti — Cuti (CT)</option>
+          <option value="TANPA_PENGGANTI_DLL">Tanpa Pengganti — Alasan Lainnya (DLL)</option>
         </select>
-        <select id="swapPartnerSelect" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
+        <select id="swapPartnerSelect" onchange="syncPartnerShiftPreview()" disabled class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white disabled:bg-slate-100 disabled:text-slate-400">
+          <option value="">–</option>
+        </select>
       </div>
     </div>
 
@@ -473,6 +480,14 @@ const ABSENCE_LABELS = {
   DLL: "Alasan Lainnya"
 };
 
+const SWAP_NO_PARTNER_CODE_MAP = {
+  TANPA_PENGGANTI_L: "L",
+  TANPA_PENGGANTI_IZN: "IZN",
+  TANPA_PENGGANTI_SKT: "SKT",
+  TANPA_PENGGANTI_CT: "CT",
+  TANPA_PENGGANTI_DLL: "DLL"
+};
+
 let currentUser = { email: "", name: "", role: "viewer" };
 let googleAccessToken = null;
 let driveFileId = null;
@@ -538,7 +553,6 @@ async function handleGoogleAccessToken(token) {
     };
     applyRolePermissions();
     await loadFromGoogleDrive();
-    // Periksa ulang role setelah database Drive termuat (jika ada penambahan admin di Drive)
     currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
     applyRolePermissions();
   } catch (e) {
@@ -1068,9 +1082,69 @@ function getCodeBadgeClass(code, isPosView) {
 }
 
 // ============================================================================
-// MODAL EDIT SEL
+// MODAL EDIT SEL & TUKAR / GANTI / TANPA PENGGANTI
 // ============================================================================
 let activeCellTarget = null;
+let modalInitialStaffCode = "P";
+
+function populateSwapPartnerOptions(staffId, iso, selectedPartnerId = "", includePlaceholder = false) {
+  const partnerSel = document.getElementById("swapPartnerSelect");
+  const { grid } = computeMonthMatrix();
+  const firstLabel = includePlaceholder ? "-- Pilih Staf --" : "–";
+  const options = [`<option value="">${firstLabel}</option>`].concat(
+    state.staff
+      .filter(s => s.id !== staffId)
+      .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${grid[`${s.id}|${iso}`]?.code || ""})</option>`)
+  );
+  partnerSel.innerHTML = options.join("");
+  partnerSel.value = selectedPartnerId || "";
+}
+
+function syncPartnerShiftPreview() {
+  if (!activeCellTarget) return;
+  const mode = document.getElementById("swapModeSelect").value;
+  const partnerId = document.getElementById("swapPartnerSelect").value;
+  const codeSel = document.getElementById("cellCodeSelect");
+  if (!partnerId) return;
+
+  const { grid } = computeMonthMatrix();
+  const partnerCode = grid[`${partnerId}|${activeCellTarget.iso}`]?.code;
+  if (mode === "TUKAR" && partnerCode) {
+    codeSel.value = partnerCode;
+  } else if (mode === "GANTI") {
+    codeSel.value = "L";
+  }
+}
+
+function syncSwapControls() {
+  const modeSel = document.getElementById("swapModeSelect");
+  const partnerSel = document.getElementById("swapPartnerSelect");
+  const codeSel = document.getElementById("cellCodeSelect");
+  const mode = modeSel.value;
+
+  if (!activeCellTarget) return;
+
+  if (mode === "TUKAR" || mode === "GANTI") {
+    const prevVal = partnerSel.value;
+    partnerSel.disabled = false;
+    populateSwapPartnerOptions(activeCellTarget.staffId, activeCellTarget.iso, prevVal, true);
+    if (partnerSel.value) {
+      syncPartnerShiftPreview();
+    } else {
+      codeSel.value = modalInitialStaffCode || "P";
+    }
+  } else {
+    partnerSel.innerHTML = '<option value="">–</option>';
+    partnerSel.value = "";
+    partnerSel.disabled = true;
+
+    if (SWAP_NO_PARTNER_CODE_MAP[mode]) {
+      codeSel.value = SWAP_NO_PARTNER_CODE_MAP[mode];
+    } else {
+      codeSel.value = modalInitialStaffCode || "P";
+    }
+  }
+}
 
 function openCellModal(staffId, iso) {
   if (currentUser.role !== "admin") {
@@ -1089,53 +1163,84 @@ Login email Admin untuk mengedit jadwal.`);
   const st = state.staff.find(s => s.id === staffId);
   const { grid } = computeMonthMatrix();
   const cell = grid[`${staffId}|${iso}`];
+  const ov = state.overrides[`${state.month}|${staffId}|${iso}`];
 
+  modalInitialStaffCode = cell.code || "P";
   document.getElementById("cellModalTitle").textContent = `${st.name} — ${iso}`;
-  document.getElementById("cellCodeSelect").value = cell.code || "P";
+  document.getElementById("cellCodeSelect").value = modalInitialStaffCode;
   document.getElementById("cellNoteInput").value = cell.note || "";
-  document.getElementById("cellPosSelect").value = state.overrides[`${state.month}|${staffId}|${iso}`]?.pos || "";
-  document.getElementById("swapModeSelect").value = "";
+  document.getElementById("cellPosSelect").value = ov?.pos || "";
 
-  const partnerSel = document.getElementById("swapPartnerSelect");
-  partnerSel.innerHTML = state.staff
-    .filter(s => s.id !== staffId)
-    .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${grid[`${s.id}|${iso}`]?.code || ""})</option>`)
-    .join("");
+  const savedMode = ov?.swapMode || "";
+  document.getElementById("swapModeSelect").value = savedMode;
 
+  if (savedMode === "TUKAR" || savedMode === "GANTI") {
+    populateSwapPartnerOptions(staffId, iso, ov?.swapPartnerId || "", true);
+  } else {
+    document.getElementById("swapPartnerSelect").innerHTML = '<option value="">–</option>';
+    document.getElementById("swapPartnerSelect").value = "";
+  }
+
+  syncSwapControls();
   openModal("cellModal");
 }
 
 function saveSingleCellEdit() {
   if (!activeCellTarget) return;
   const { staffId, iso } = activeCellTarget;
-  const code = document.getElementById("cellCodeSelect").value;
-  const note = document.getElementById("cellNoteInput").value.trim();
-  const pos = document.getElementById("cellPosSelect").value;
   const swapMode = document.getElementById("swapModeSelect").value;
-  const partnerId = document.getElementById("swapPartnerSelect").value;
+  const partnerId = swapMode === "TUKAR" || swapMode === "GANTI"
+    ? document.getElementById("swapPartnerSelect").value
+    : "";
 
   const { grid } = computeMonthMatrix();
   const curCell = grid[`${staffId}|${iso}`];
+  const partnerCell = partnerId ? grid[`${partnerId}|${iso}`] : null;
 
-  state.overrides[`${state.month}|${staffId}|${iso}`] = { code, note, pos };
+  let code = SWAP_NO_PARTNER_CODE_MAP[swapMode] || document.getElementById("cellCodeSelect").value;
+  if (swapMode === "TUKAR" && partnerCell?.code) {
+    code = partnerCell.code;
+  } else if (swapMode === "GANTI" && partnerId) {
+    code = SWAP_NO_PARTNER_CODE_MAP[swapMode] || "L";
+  }
 
-  if (swapMode && partnerId) {
+  const note = document.getElementById("cellNoteInput").value.trim();
+  const pos = document.getElementById("cellPosSelect").value;
+
+  const overrideEntry = {
+    code,
+    note,
+    pos,
+    swapMode: swapMode || "",
+    swapPartnerId: partnerId || ""
+  };
+
+  if ((swapMode === "TUKAR" || swapMode === "GANTI") && partnerId) {
+    const partnerStaff = state.staff.find(s => s.id === partnerId);
+    const activeStaff = state.staff.find(s => s.id === staffId);
+
     if (swapMode === "TUKAR") {
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
         code: curCell.code,
-        note: `Tukar dengan ${state.staff.find(s => s.id === staffId)?.shortName || ""}`,
-        pos: ""
+        note: `Tukar dengan ${activeStaff?.shortName || ""}`,
+        pos: "",
+        swapMode: "TUKAR",
+        swapPartnerId: staffId
       };
-      state.overrides[`${state.month}|${staffId}|${iso}`].note = note || `Tukar dengan ${state.staff.find(s => s.id === partnerId)?.shortName || ""}`;
+      overrideEntry.note = note || `Tukar dengan ${partnerStaff?.shortName || ""}`;
     } else if (swapMode === "GANTI") {
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
         code: curCell.code,
-        note: `Gantikan ${state.staff.find(s => s.id === staffId)?.shortName || ""}`,
-        pos: ""
+        note: `Gantikan ${activeStaff?.shortName || ""}`,
+        pos: "",
+        swapMode: "GANTI",
+        swapPartnerId: staffId
       };
-      state.overrides[`${state.month}|${staffId}|${iso}`].code = code === curCell.code ? "L" : code;
+      overrideEntry.note = note || `Digantikan ${partnerStaff?.shortName || ""}`;
     }
   }
+
+  state.overrides[`${state.month}|${staffId}|${iso}`] = overrideEntry;
 
   persistLocal();
   closeModal("cellModal");
@@ -1404,7 +1509,6 @@ function renderHandoverRekap() {
   html += `</tbody></table>`;
   container.innerHTML = html;
 }
-
 
 // ============================================================================
 // EDIT & HAPUS HANDOVER SHIFT (BISA DIAKSES SEMUA ATLM / VIEWER & ADMIN)
