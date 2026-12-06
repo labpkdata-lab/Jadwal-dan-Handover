@@ -18,39 +18,74 @@
     width: 6px;
     height: 6px;
     border-radius: 9999px;
-    background-color: #7c3aed;
+    background-color: #7f1d1d;
+  }
+  .theme-olive-header {
+    background: linear-gradient(135deg, #3f4e2f 0%, #556741 58%, #7f1d1d 100%);
+    color: #fafaf7;
+  }
+  .btn-olive {
+    background-color: #4d5d3b;
+    color: #ffffff;
+  }
+  .btn-olive:hover {
+    background-color: #3b482c;
+  }
+  .btn-deepred {
+    background-color: #881337;
+    color: #ffffff;
+  }
+  .btn-deepred:hover {
+    background-color: #7f1d1d;
+  }
+  .card-olive {
+    background-color: #ffffff;
+    border: 1px solid #d5dccb;
+  }
+  .card-deepred-soft {
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+  }
+  .cal-day-btn {
+    transition: all 0.14s ease;
+  }
+  .cal-day-btn:hover {
+    transform: translateY(-1px);
   }
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
 <!-- NAVBAR -->
-<header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+<header class="theme-olive-header border-b border-[#2f3a22] sticky top-0 z-30 shadow-sm">
   <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
     <div>
-      <h1 class="text-lg font-bold text-slate-900">Jadwal ATLM &amp; HandOver Lab</h1>
-      <p class="text-xs text-slate-500">Rotasi shift, penempatan bagian, absen/resign, serah terima shift &amp; sinkronisasi Google Drive</p>
+      <h1 class="text-lg font-bold text-white tracking-tight">Jadwal ATLM &amp; HandOver Lab</h1>
+      <p class="text-xs text-[#e8eedf]">Rotasi shift, penempatan bagian, absen/resign, serah terima shift &amp; sinkronisasi Google Drive</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 text-xs">
-      <span id="userRoleBadge" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-medium border border-slate-200">
+      <span id="userRoleBadge" class="px-2.5 py-1.5 rounded-lg bg-[#f4f6f0] text-[#2f3a22] font-semibold border border-[#b9c5a9]">
         Belum login (VIEWER)
       </span>
-      <button id="btnGoogleDrive" onclick="connectGoogleDrive()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium">
+      <button id="btnGoogleDrive" onclick="connectGoogleDrive()" class="px-3 py-1.5 rounded-lg btn-olive font-semibold border border-[#7c9063]">
         Hubungkan Google Drive
       </button>
-      <button id="btnSaveDrive" data-admin-only="true" onclick="requireAdmin(() => saveToGoogleDrive())" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+      <button id="btnSaveDrive" data-admin-only="true" onclick="requireAdmin(() => saveToGoogleDrive())" class="px-3 py-1.5 rounded-lg btn-deepred font-semibold border border-rose-300/40">
         Simpan ke Drive
       </button>
-      <button id="btnLogout" onclick="logoutUser()" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium">
+      <button id="btnLogout" onclick="logoutUser()" class="px-2.5 py-1.5 rounded-lg bg-[#2a341e] hover:bg-[#1e2615] text-[#f4f6f0] font-medium border border-[#62754c]">
         Keluar
       </button>
     </div>
   </div>
 
   <!-- TABS -->
-  <div class="max-w-[1600px] mx-auto px-4 flex gap-1 border-t border-slate-100 bg-slate-50/70 overflow-x-auto">
-    <button onclick="switchTab('jadwal')" id="tab-jadwal" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 bg-white">
+  <div class="max-w-[1600px] mx-auto px-4 flex gap-1 border-t border-[#596b43] bg-[#344126] overflow-x-auto">
+    <button onclick="switchTab('home')" id="tab-home" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-rose-300 text-white bg-[#7f1d1d]">
+      Home
+    </button>
+    <button onclick="switchTab('jadwal')" id="tab-jadwal" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
       1. Jadwal &amp; Penempatan
     </button>
     <button onclick="switchTab('staf')" id="tab-staf" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
@@ -70,8 +105,149 @@
 
 <main class="max-w-[1600px] mx-auto px-4 py-4 space-y-4">
 
+  <!-- TAB 0: HOME (HALAMAN DEPAN INTERAKTIF) -->
+  <section id="panel-home" class="space-y-4">
+    <!-- Baris Atas: Jam Real-Time, Ringkasan Hari Ini & Aksi Cepat -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 rounded-2xl p-4 text-white shadow-sm" style="background: linear-gradient(135deg, #3f4e2f 0%, #556741 65%, #7f1d1d 100%);">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-block text-[11px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full bg-black/25 text-[#f4f6f0]">Waktu Berjalan (WIB)</span>
+            <div id="homeLiveClock" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-2">--:--:--</div>
+            <div id="homeLiveDate" class="text-xs sm:text-sm text-[#eef2e6] mt-1 font-medium">Memuat tanggal...</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-[#e2e8d8]">Tanggal Dipilih</div>
+            <div id="homeSelectedDateBadge" class="mt-1 inline-block px-2.5 py-1 rounded-lg bg-[#7f1d1d] border border-rose-300/40 text-xs font-bold text-white">--</div>
+            <div class="mt-2">
+              <button type="button" onclick="selectHomeToday()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white">
+                Ke Hari Ini
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="homeQuickStats" class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/20 text-xs"></div>
+      </div>
+
+      <!-- Kalender Bulanan Interaktif -->
+      <div class="lg:col-span-7 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-[#2f3a22]">Kalender Interaktif &amp; Pemantau Pesanan</h2>
+            <p class="text-[11px] text-[#566447]">Klik tanggal mana pun untuk melihat rekap petugas dinas, pesanan cuti/libur, atau menambahkan catatan pesanan.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" onclick="stepHomeMonth(-1)" class="px-2.5 py-1 rounded-lg bg-[#eef2e6] hover:bg-[#dfe7d2] text-[#2f3a22] font-bold">◀</button>
+            <input type="month" id="homeMonthPicker" onchange="changeHomeMonth(this.value)" class="border border-[#b9c5a9] rounded-lg px-2 py-1 text-xs font-semibold text-[#2f3a22] bg-[#fafbf8]" />
+            <button type="button" onclick="stepHomeMonth(1)" class="px-2.5 py-1 rounded-lg bg-[#eef2e6] hover:bg-[#dfe7d2] text-[#2f3a22] font-bold">▶</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#4d5d3b]">
+          <div class="py-1 text-[#7f1d1d]">Min</div>
+          <div class="py-1">Sen</div>
+          <div class="py-1">Sel</div>
+          <div class="py-1">Rab</div>
+          <div class="py-1">Kam</div>
+          <div class="py-1">Jum</div>
+          <div class="py-1">Sab</div>
+        </div>
+        <div id="homeCalendarGrid" class="grid grid-cols-7 gap-1.5 text-xs"></div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[#4d5d3b] border-t border-[#e5ebd9]">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#7f1d1d] inline-block"></span> Tanggal terpilih / Libur</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#4d5d3b] inline-block"></span> Ada catatan pesanan</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block"></span> Belum terpasang di jadwal</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Baris Bawah: Notes Pesanan Cuti/Libur Pembuat Jadwal + Rekap Petugas Dinas Per Tanggal -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Notes Pesanan Cuti / Libur -->
+      <div class="xl:col-span-5 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#e5ebd9] pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-[#7f1d1d]">Notes Pesanan Cuti / Libur (Draft Pembuat Jadwal)</h2>
+            <p class="text-[11px] text-[#566447]">Catat request cuti, tukar libur, atau izin staf sebelum sempat diubah di matriks jadwal.</p>
+          </div>
+          <span id="homePendingNotesBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fef2f2] text-[#7f1d1d] border border-[#fecaca]">0 pesanan</span>
+        </div>
+
+        <form onsubmit="addHomeScheduleNote(event)" class="bg-[#f7f9f4] border border-[#dce3d2] rounded-xl p-3 space-y-2 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Nama Staf</label>
+              <select id="homeNoteStaffSelect" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]"></select>
+            </div>
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Jenis Pesanan</label>
+              <select id="homeNoteTypeSelect" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]">
+                <option value="CT">Pesanan Cuti (CT)</option>
+                <option value="L">Pesanan Libur (L)</option>
+                <option value="IZN">Pesanan Izin (IZN)</option>
+                <option value="SKT">Catatan Sakit (SKT)</option>
+                <option value="DL">Dinas Luar / Workshop (DL)</option>
+                <option value="TUKAR">Tukar / Request Shift</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Dari Tanggal</label>
+              <input type="date" id="homeNoteStart" required class="w-full border border-[#b9c5a9] rounded-lg px-2 py-1.5 bg-white text-[#2f3a22]" />
+            </div>
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Sampai Tanggal</label>
+              <input type="date" id="homeNoteEnd" required class="w-full border border-[#b9c5a9] rounded-lg px-2 py-1.5 bg-white text-[#2f3a22]" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-[#2f3a22] mb-1">Catatan Pesanan</label>
+            <input type="text" id="homeNoteText" placeholder="Misal: Pesan libur acara keluarga / cuti nikah (belum diinput ke jadwal)" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg btn-deepred font-semibold text-xs">
+              + Simpan Catatan Pesanan
+            </button>
+          </div>
+        </form>
+
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <div class="inline-flex rounded-lg border border-[#c9d3bc] overflow-hidden">
+            <button type="button" id="noteFilter-all" onclick="setHomeNoteFilter('all')" class="px-2.5 py-1 font-semibold bg-[#4d5d3b] text-white">Semua</button>
+            <button type="button" id="noteFilter-pending" onclick="setHomeNoteFilter('pending')" class="px-2.5 py-1 font-semibold bg-white text-[#2f3a22]">Belum Masuk Jadwal</button>
+            <button type="button" id="noteFilter-applied" onclick="setHomeNoteFilter('applied')" class="px-2.5 py-1 font-semibold bg-white text-[#2f3a22]">Sudah Diterapkan</button>
+          </div>
+          <span id="homeNoteDateHint" class="text-[#566447] font-medium"></span>
+        </div>
+
+        <div id="homeNotesList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 text-xs"></div>
+      </div>
+
+      <!-- Rekap Jumlah Staf Dinas Per Tanggal Berjalan Beserta Shift & Bagiannya -->
+      <div class="xl:col-span-7 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ebd9] pb-2.5">
+          <div>
+            <h2 id="homeRosterHeading" class="text-sm font-bold text-[#2f3a22]">Rekap Petugas Dinas Per Tanggal</h2>
+            <p class="text-[11px] text-[#566447]">Rincian jumlah staf yang bertugas beserta shift dan pos bagiannya pada tanggal terpilih.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <input type="text" id="homeRosterSearch" oninput="renderHomeDailyRoster()" placeholder="Cari nama / bagian..." class="border border-[#b9c5a9] rounded-lg px-2.5 py-1 text-xs bg-[#fafbf8]" />
+            <button type="button" onclick="openScheduleForSelectedHomeDate()" class="px-3 py-1 rounded-lg btn-olive font-semibold text-xs">
+              Buka di Matriks Jadwal →
+            </button>
+          </div>
+        </div>
+
+        <div id="homeShiftSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        <div id="homeDailyRosterContainer" class="space-y-3 max-h-[430px] overflow-y-auto pr-1 text-xs"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- TAB 1: JADWAL & PENEMPATAN -->
-  <section id="panel-jadwal" class="space-y-4">
+  <section id="panel-jadwal" class="hidden space-y-4">
     <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <label class="font-medium text-slate-700">Bulan:</label>
@@ -1124,6 +1300,7 @@ function safeRun(fn, label) {
 }
 
 function renderAll() {
+  safeRun(renderHomeDashboard, "renderHomeDashboard");
   safeRun(renderMatrix, "renderMatrix");
   safeRun(renderStaffTable, "renderStaffTable");
   safeRun(renderHandoverRekap, "renderHandoverRekap");
@@ -1853,19 +2030,21 @@ function setViewMode(mode) {
 }
 
 function switchTab(tabName) {
-  ["jadwal", "staf", "handover", "data", "stafview"].forEach(t => {
+  ["home", "jadwal", "staf", "handover", "data", "stafview"].forEach(t => {
     const panel = document.getElementById(`panel-${t}`);
     if (panel) panel.classList.toggle("hidden", t !== tabName);
     const tabBtn = document.getElementById(`tab-${t}`);
     if (tabBtn) {
       if (t === tabName) {
-        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 bg-white";
+        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-rose-300 text-white bg-[#7f1d1d]";
       } else {
-        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900";
+        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]";
       }
     }
   });
-  if (tabName === "stafview") {
+  if (tabName === "home") {
+    renderHomeDashboard();
+  } else if (tabName === "stafview") {
     populateStaffViewSelect();
     renderStaffPersonalView();
   }
@@ -2122,6 +2301,490 @@ function renderStaffPersonalView() {
   container.innerHTML = html;
 }
 
+
+// ============================================================================
+// HOME DASHBOARD INTERAKTIF (JAM, KALENDER, NOTES PESANAN & REKAP HARIAN)
+// ============================================================================
+let homeSelectedIso = null;
+let homeNoteFilter = "all";
+let homeClockTimer = null;
+
+function getTodayWibIso() {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(parts)) return parts;
+  } catch (e) {}
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function ensureHomeState() {
+  if (!Array.isArray(state.scheduleNotes)) state.scheduleNotes = [];
+  if (!homeSelectedIso) {
+    const todayIso = getTodayWibIso();
+    homeSelectedIso = todayIso.startsWith(state.month) ? todayIso : `${state.month}-01`;
+  }
+}
+
+function updateHomeClock() {
+  const clockEl = document.getElementById("homeLiveClock");
+  const dateEl = document.getElementById("homeLiveDate");
+  const now = new Date();
+  if (clockEl) {
+    try {
+      clockEl.textContent = now.toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }) + " WIB";
+    } catch (e) {
+      clockEl.textContent = now.toTimeString().slice(0, 8);
+    }
+  }
+  if (dateEl) {
+    try {
+      dateEl.textContent = now.toLocaleDateString("id-ID", {
+        timeZone: "Asia/Jakarta",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+    } catch (e) {
+      dateEl.textContent = getTodayWibIso();
+    }
+  }
+}
+
+function startHomeClockLoop() {
+  updateHomeClock();
+  if (homeClockTimer) clearInterval(homeClockTimer);
+  homeClockTimer = setInterval(updateHomeClock, 1000);
+}
+
+function selectHomeToday() {
+  const todayIso = getTodayWibIso();
+  const ym = todayIso.slice(0, 7);
+  if (state.month !== ym) {
+    state.month = ym;
+    persistLocal();
+    renderMatrix();
+  }
+  homeSelectedIso = todayIso;
+  renderHomeDashboard();
+}
+
+function stepHomeMonth(delta) {
+  const [y, m] = (state.month || "2026-12").split("-").map(Number);
+  const dt = new Date(y, (m - 1) + delta, 1);
+  const nextYm = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+  changeHomeMonth(nextYm);
+}
+
+function changeHomeMonth(ym) {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return;
+  state.month = ym;
+  const dayPart = (homeSelectedIso && homeSelectedIso.length === 10) ? homeSelectedIso.slice(8, 10) : "01";
+  const [y, m] = ym.split("-").map(Number);
+  const maxD = new Date(y, m, 0).getDate();
+  const safeDay = Math.min(Number(dayPart) || 1, maxD);
+  homeSelectedIso = `${ym}-${String(safeDay).padStart(2, "0")}`;
+  persistLocal();
+  renderMatrix();
+  renderHomeDashboard();
+}
+
+function selectHomeDate(iso) {
+  if (!iso) return;
+  homeSelectedIso = iso;
+  const ym = iso.slice(0, 7);
+  if (ym && state.month !== ym) {
+    state.month = ym;
+    persistLocal();
+    renderMatrix();
+  }
+  renderHomeCalendar();
+  renderHomeNotesList();
+  renderHomeDailyRoster();
+  updateHomeSelectedBadge();
+}
+
+function updateHomeSelectedBadge() {
+  const badge = document.getElementById("homeSelectedDateBadge");
+  if (badge) badge.textContent = homeSelectedIso || state.month;
+  const hint = document.getElementById("homeNoteDateHint");
+  if (hint) hint.textContent = `Fokus tanggal: ${homeSelectedIso || "-"}`;
+}
+
+function populateHomeNoteStaffSelect() {
+  const sel = document.getElementById("homeNoteStaffSelect");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = (state.staff || [])
+    .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.shortName || s.group)})</option>`)
+    .join("");
+  if (cur && (state.staff || []).some(s => s.id === cur)) {
+    sel.value = cur;
+  }
+  const stInp = document.getElementById("homeNoteStart");
+  const enInp = document.getElementById("homeNoteEnd");
+  if (stInp && !stInp.value) stInp.value = homeSelectedIso || `${state.month}-01`;
+  if (enInp && !enInp.value) enInp.value = homeSelectedIso || `${state.month}-01`;
+}
+
+function addHomeScheduleNote(e) {
+  e.preventDefault();
+  ensureHomeState();
+  const staffId = document.getElementById("homeNoteStaffSelect")?.value || "";
+  const type = document.getElementById("homeNoteTypeSelect")?.value || "CT";
+  const start = document.getElementById("homeNoteStart")?.value || homeSelectedIso;
+  const end = document.getElementById("homeNoteEnd")?.value || start;
+  const noteText = (document.getElementById("homeNoteText")?.value || "").trim();
+
+  if (!staffId || !start || !end) {
+    alert("Pilih staf serta tanggal mulai dan selesai pesanan.");
+    return;
+  }
+  const st = (state.staff || []).find(s => s.id === staffId);
+  const item = {
+    id: "note-" + Date.now(),
+    staffId,
+    staffName: st ? st.name : "Staf",
+    staffShort: st ? (st.shortName || st.name.split(",")[0]) : "Staf",
+    type,
+    start: start <= end ? start : end,
+    end: end >= start ? end : start,
+    note: noteText || `Pesanan ${ABSENCE_LABELS[type] || type}`,
+    status: "pending",
+    createdAt: getTodayWibIso()
+  };
+
+  state.scheduleNotes.unshift(item);
+  const noteInput = document.getElementById("homeNoteText");
+  if (noteInput) noteInput.value = "";
+  persistLocal();
+  renderHomeDashboard();
+}
+
+function setHomeNoteFilter(mode) {
+  homeNoteFilter = mode;
+  ["all", "pending", "applied"].forEach(m => {
+    const btn = document.getElementById(`noteFilter-${m}`);
+    if (!btn) return;
+    btn.className = m === mode
+      ? "px-2.5 py-1 font-semibold bg-[#4d5d3b] text-white"
+      : "px-2.5 py-1 font-semibold bg-white text-[#2f3a22]";
+  });
+  renderHomeNotesList();
+}
+
+function applyHomeNoteToSchedule(noteId) {
+  if (currentUser.role !== "admin") {
+    alert("Menerapkan pesanan ke matriks jadwal memerlukan akses Admin.");
+    return;
+  }
+  const item = (state.scheduleNotes || []).find(n => n.id === noteId);
+  if (!item) return;
+
+  const st = (state.staff || []).find(s => s.id === item.staffId);
+  if (!st) {
+    alert("Staf pada catatan ini tidak ditemukan di daftar staf aktif.");
+    return;
+  }
+
+  // Terapkan pada rentang tanggal yang berada pada bulan aktif atau seluruh tanggal valid
+  const startDt = new Date(item.start + "T00:00:00");
+  const endDt = new Date(item.end + "T00:00:00");
+  if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) return;
+
+  let appliedCount = 0;
+  for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const ym = iso.slice(0, 7);
+    const key = `${ym}|${st.id}|${iso}`;
+    if (ABSENCE_CODES.includes(item.type) || item.type === "L") {
+      state.overrides[key] = {
+        code: item.type,
+        note: item.note,
+        pos: ""
+      };
+      appliedCount++;
+    } else {
+      // Untuk TUKAR / request shift, simpan catatan pada override sel yang ada
+      const existingOv = state.overrides[key] || {};
+      state.overrides[key] = {
+        code: existingOv.code || "",
+        note: item.note,
+        pos: existingOv.pos || ""
+      };
+      appliedCount++;
+    }
+  }
+
+  item.status = "applied";
+  state.overrides = Object.assign({}, state.overrides);
+  persistLocal();
+  renderAll();
+  alert(`Catatan pesanan untuk ${item.staffShort} diterapkan ke jadwal (${appliedCount} hari).`);
+}
+
+function deleteHomeNote(noteId) {
+  state.scheduleNotes = (state.scheduleNotes || []).filter(n => n.id !== noteId);
+  persistLocal();
+  renderHomeDashboard();
+}
+
+function renderHomeNotesList() {
+  ensureHomeState();
+  const container = document.getElementById("homeNotesList");
+  const badge = document.getElementById("homePendingNotesBadge");
+  if (!container) return;
+
+  const allNotes = state.scheduleNotes || [];
+  const pendingCount = allNotes.filter(n => n.status !== "applied").length;
+  if (badge) {
+    badge.textContent = `${pendingCount} belum masuk jadwal`;
+  }
+
+  const filtered = allNotes.filter(n => {
+    if (homeNoteFilter === "pending") return n.status !== "applied";
+    if (homeNoteFilter === "applied") return n.status === "applied";
+    return true;
+  });
+
+  if (!filtered.length) {
+    container.innerHTML = `<div class="p-3 rounded-xl bg-[#f7f9f4] border border-[#dce3d2] text-[#566447] text-center">Belum ada catatan pesanan cuti/libur pada filter ini.</div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(n => {
+    const isApplied = n.status === "applied";
+    const dateRange = n.start === n.end ? n.start : `${n.start} s/d ${n.end}`;
+    const touchesSelected = homeSelectedIso && homeSelectedIso >= n.start && homeSelectedIso <= n.end;
+    return `
+      <div class="p-3 rounded-xl border ${touchesSelected ? "border-[#7f1d1d] bg-[#fef2f2]/60" : "border-[#dce3d2] bg-[#fafbf8]"} space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="font-bold text-[#2f3a22]">${escapeHtml(n.staffShort || n.staffName)}</span>
+            <span class="ml-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${isApplied ? "bg-[#e8f0df] text-[#354425]" : "bg-[#fee2e2] text-[#7f1d1d]"}">${escapeHtml(n.type)}</span>
+            <span class="ml-1 text-[11px] font-semibold text-[#566447]">• ${escapeHtml(dateRange)}</span>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isApplied ? "bg-[#4d5d3b] text-white" : "bg-amber-100 text-amber-900"}">${isApplied ? "Sudah Masuk Jadwal" : "Belum Masuk Jadwal"}</span>
+        </div>
+        <div class="text-[#2f3a22] font-medium">${escapeHtml(n.note)}</div>
+        <div class="flex items-center justify-end gap-1.5 pt-1">
+          ${!isApplied ? `<button type="button" onclick="applyHomeNoteToSchedule('${n.id}')" class="px-2.5 py-1 rounded-lg btn-olive text-[11px] font-semibold">Terapkan ke Jadwal</button>` : ""}
+          <button type="button" onclick="deleteHomeNote('${n.id}')" class="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-[#7f1d1d] text-[11px] font-semibold">Hapus</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderHomeCalendar() {
+  ensureHomeState();
+  const picker = document.getElementById("homeMonthPicker");
+  if (picker && picker.value !== state.month) picker.value = state.month;
+
+  const gridEl = document.getElementById("homeCalendarGrid");
+  if (!gridEl) return;
+
+  const days = getDaysInMonth(state.month);
+  const firstDow = days.length ? days[0].dow : 0;
+  const todayIso = getTodayWibIso();
+  const notes = state.scheduleNotes || [];
+
+  let html = "";
+  for (let i = 0; i < firstDow; i++) {
+    html += `<div class="h-14 rounded-xl bg-[#f4f6f0]/50 border border-dashed border-[#dce3d2]"></div>`;
+  }
+
+  days.forEach(d => {
+    const isSelected = d.iso === homeSelectedIso;
+    const isToday = d.iso === todayIso;
+    const dayNotes = notes.filter(n => d.iso >= n.start && d.iso <= n.end);
+    const hasPendingNote = dayNotes.some(n => n.status !== "applied");
+    const hasAnyNote = dayNotes.length > 0;
+
+    let boxCls = "bg-[#fafbf8] border-[#d5dccb] text-[#2f3a22] hover:bg-[#eef3e6]";
+    if (d.isHoliday) boxCls = "bg-[#fef2f2] border-[#fecaca] text-[#7f1d1d] hover:bg-[#fee2e2]";
+    if (isSelected) boxCls = "bg-[#7f1d1d] border-[#450a0a] text-white shadow-xs ring-2 ring-[#4d5d3b]";
+
+    html += `
+      <button type="button" onclick="selectHomeDate('${d.iso}')" class="cal-day-btn h-14 rounded-xl border p-1.5 flex flex-col justify-between text-left ${boxCls}">
+        <div class="flex items-center justify-between w-full">
+          <span class="font-bold text-xs">${d.day}</span>
+          ${isToday ? `<span class="text-[9px] px-1.5 py-0.2 rounded font-bold ${isSelected ? "bg-white text-[#7f1d1d]" : "bg-[#4d5d3b] text-white"}">Hari Ini</span>` : ""}
+        </div>
+        <div class="flex items-center justify-between w-full gap-1">
+          <span class="text-[10px] opacity-80 truncate">${d.isHoliday ? "Libur" : d.dayLetters}</span>
+          <div class="flex items-center gap-1">
+            ${hasAnyNote ? `<span class="w-2 h-2 rounded-full ${isSelected ? "bg-amber-300" : (hasPendingNote ? "bg-amber-600" : "bg-[#4d5d3b]")}" title="${dayNotes.length} catatan pesanan"></span>` : ""}
+          </div>
+        </div>
+      </button>
+    `;
+  });
+
+  gridEl.innerHTML = html;
+}
+
+function renderHomeDailyRoster() {
+  ensureHomeState();
+  const heading = document.getElementById("homeRosterHeading");
+  const cardsEl = document.getElementById("homeShiftSummaryCards");
+  const container = document.getElementById("homeDailyRosterContainer");
+  const quickStats = document.getElementById("homeQuickStats");
+  if (!container) return;
+
+  const { days, grid } = computeMonthMatrix();
+  const targetIso = homeSelectedIso || (days[0] ? days[0].iso : `${state.month}-01`);
+  const dayInfo = days.find(x => x.iso === targetIso) || { iso: targetIso, dayLetters: "", isHoliday: false };
+  const query = (document.getElementById("homeRosterSearch")?.value || "").toLowerCase().trim();
+
+  if (heading) {
+    heading.textContent = `Rekap Petugas Dinas — ${targetIso} (${dayInfo.dayLetters})${dayInfo.isHoliday ? " • Hari Libur / Tanggal Merah" : ""}`;
+  }
+
+  const activeList = (state.staff || []).map(st => {
+    const cell = grid[`${st.id}|${targetIso}`] || { code: "-", pos: "", note: "" };
+    const pendingOrders = (state.scheduleNotes || []).filter(n =>
+      n.staffId === st.id && n.status !== "applied" && targetIso >= n.start && targetIso <= n.end
+    );
+    return { st, cell, pendingOrders };
+  });
+
+  const pagiStaff = activeList.filter(x => x.cell.code === "P");
+  const siangStaff = activeList.filter(x => x.cell.code === "S");
+  const malamStaff = activeList.filter(x => x.cell.code === "M");
+  const liburAbsenStaff = activeList.filter(x => x.cell.code === "L" || x.cell.code === "B" || ABSENCE_CODES.includes(x.cell.code));
+  const totalDinas = pagiStaff.length + siangStaff.length + malamStaff.length;
+  const dayPendingOrders = (state.scheduleNotes || []).filter(n => n.status !== "applied" && targetIso >= n.start && targetIso <= n.end);
+
+  if (quickStats) {
+    quickStats.innerHTML = `
+      <div class="rounded-xl bg-black/20 p-2">
+        <div class="text-[10px] text-[#e2e8d8]">Total Dinas Aktif</div>
+        <div class="text-base font-extrabold text-white">${totalDinas} Staf</div>
+      </div>
+      <div class="rounded-xl bg-black/20 p-2">
+        <div class="text-[10px] text-[#e2e8d8]">Libur / Absen</div>
+        <div class="text-base font-extrabold text-white">${liburAbsenStaff.length} Staf</div>
+      </div>
+      <div class="rounded-xl bg-black/20 p-2">
+        <div class="text-[10px] text-[#fecaca]">Pesanan Pending</div>
+        <div class="text-base font-extrabold text-rose-200">${dayPendingOrders.length} Catatan</div>
+      </div>
+    `;
+  }
+
+  if (cardsEl) {
+    cardsEl.innerHTML = `
+      <div class="rounded-xl p-2.5 bg-[#f4f7f0] border border-[#c9d4bc]">
+        <div class="text-[11px] font-semibold text-[#4d5d3b]">Shift Pagi (P)</div>
+        <div class="text-lg font-extrabold text-[#2f3a22]">${pagiStaff.length} <span class="text-xs font-medium text-[#566447]">staf</span></div>
+      </div>
+      <div class="rounded-xl p-2.5 bg-[#faf6ee] border border-[#e5d5b5]">
+        <div class="text-[11px] font-semibold text-[#854d0e]">Shift Siang (S)</div>
+        <div class="text-lg font-extrabold text-[#713f12]">${siangStaff.length} <span class="text-xs font-medium text-[#854d0e]">staf</span></div>
+      </div>
+      <div class="rounded-xl p-2.5 bg-[#f4f3fa] border border-[#cbc7e3]">
+        <div class="text-[11px] font-semibold text-[#3730a3]">Shift Malam (M)</div>
+        <div class="text-lg font-extrabold text-[#312e81]">${malamStaff.length} <span class="text-xs font-medium text-[#3730a3]">staf</span></div>
+      </div>
+      <div class="rounded-xl p-2.5 bg-[#fef2f2] border border-[#fecaca]">
+        <div class="text-[11px] font-semibold text-[#7f1d1d]">Libur / Absen / B</div>
+        <div class="text-lg font-extrabold text-[#7f1d1d]">${liburAbsenStaff.length} <span class="text-xs font-medium text-[#991b1b]">staf</span></div>
+      </div>
+    `;
+  }
+
+  const filterFn = item => {
+    if (!query) return true;
+    const nameMatch = (item.st.name || "").toLowerCase().includes(query) || (item.st.shortName || "").toLowerCase().includes(query);
+    const posMatch = (item.cell.pos || "").toLowerCase().includes(query) || (item.cell.code || "").toLowerCase().includes(query);
+    const noteMatch = (item.cell.note || "").toLowerCase().includes(query) || item.pendingOrders.some(o => (o.note || "").toLowerCase().includes(query));
+    return nameMatch || posMatch || noteMatch;
+  };
+
+  const renderShiftSection = (title, badgeCls, list, showPosDetail) => {
+    const items = list.filter(filterFn);
+    if (!items.length) {
+      return `
+        <div class="rounded-xl border border-[#dce3d2] bg-[#fafbf8] p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-xs ${badgeCls} px-2 py-0.5 rounded">${title}</span>
+            <span class="text-[11px] text-[#566447]">0 staf</span>
+          </div>
+          <div class="text-[11px] text-[#6b785e]">Tidak ada staf yang sesuai pada kelompok ini.</div>
+        </div>
+      `;
+    }
+    const rowsHtml = items.map(({ st, cell, pendingOrders }) => {
+      const posLabel = cell.pos && !["L", ...ABSENCE_CODES].includes(cell.pos) ? cell.pos : (cell.code || "-");
+      const orderAlert = pendingOrders.length
+        ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Pesanan: ${escapeHtml(pendingOrders.map(o => o.type).join(", "))}</span>`
+        : "";
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#e3e9da]">
+          <div class="font-medium text-[#2f3a22]">
+            <span>${escapeHtml(st.shortName || st.name)}</span>
+            <span class="text-[10px] text-[#6b785e] ml-1">(${escapeHtml(st.name)})</span>
+            ${orderAlert}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded font-bold text-[11px] bg-[#eef3e6] text-[#2f3a22] border border-[#c6d2b7]">Bagian: ${escapeHtml(posLabel)}</span>
+            ${cell.note ? `<span class="text-[10px] text-[#7f1d1d] font-medium truncate max-w-[160px]" title="${escapeHtml(cell.note)}">• ${escapeHtml(cell.note)}</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div class="rounded-xl border border-[#dce3d2] bg-[#fafbf8] p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-xs ${badgeCls} px-2.5 py-0.5 rounded-md">${title}</span>
+          <span class="text-xs font-bold text-[#2f3a22]">${items.length} orang</span>
+        </div>
+        <div class="space-y-1.5">${rowsHtml}</div>
+      </div>
+    `;
+  };
+
+  container.innerHTML = [
+    renderShiftSection("Shift Pagi (P) & Pos Bagian", "bg-[#e3ebd6] text-[#2f3a22]", pagiStaff, true),
+    renderShiftSection("Shift Siang (S) & Pos Bagian", "bg-amber-100 text-amber-900", siangStaff, true),
+    renderShiftSection("Shift Malam (M) & Pos Bagian", "bg-indigo-100 text-indigo-900", malamStaff, true),
+    renderShiftSection("Libur (L) / Absen / Bintang (B)", "bg-[#fee2e2] text-[#7f1d1d]", liburAbsenStaff, false)
+  ].join("");
+}
+
+function openScheduleForSelectedHomeDate() {
+  ensureHomeState();
+  if (homeSelectedIso && homeSelectedIso.startsWith(state.month)) {
+    state.viewMode = "bagian";
+    setViewMode("bagian");
+  }
+  switchTab("jadwal");
+}
+
+function renderHomeDashboard() {
+  ensureHomeState();
+  updateHomeSelectedBadge();
+  populateHomeNoteStaffSelect();
+  renderHomeCalendar();
+  renderHomeNotesList();
+  renderHomeDailyRoster();
+  updateHomeClock();
+}
+
 // ============================================================================
 // INISIALISASI
 // ============================================================================
@@ -2141,6 +2804,8 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   renderAll();
+  startHomeClockLoop();
+  switchTab("home");
 
   if (googleAccessToken) {
     handleGoogleAccessToken(googleAccessToken);
