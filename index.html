@@ -355,7 +355,7 @@
 
     <div>
       <label class="block font-semibold mb-1">Kode Shift / Ketidakhadiran</label>
-      <select id="cellCodeSelect" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+      <select id="cellCodeSelect" onchange="updateSwapPreviewHint()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
         <option value="P">P — Pagi</option>
         <option value="S">S — Siang</option>
         <option value="M">M — Malam</option>
@@ -894,23 +894,8 @@ function computeMonthMatrix() {
     if (isWeekdayWork && d.dow <= 4) monThuWorkCount++;
     const remWeekdays = isWeekdayWork ? (totalWeekdaysInMonth - weekdayWorkCount + 1) : 0;
 
-    // 1. Tentukan kode shift awal
-    const dayShifts = activeStaff.map(st => {
-      const key = `${state.month}|${st.id}|${d.iso}`;
-      const ov = state.overrides[key];
-      const absInfo = getAbsenceForStaffOnDate(st, d.iso, d.dow);
-      let code = getBaseShift(st, d, diffDays);
-      let note = absInfo ? absInfo.note : "";
-      let pos = "";
-      let isOverride = false;
-
-      if (ov) {
-        if (ov.code) { code = ov.code; isOverride = true; }
-        if (ov.note !== undefined && ov.note !== "") { note = ov.note; isOverride = true; }
-        if (ov.pos) { pos = ov.pos; isOverride = true; }
-      }
-      return { st, code, note, pos, isOverride };
-    });
+    // 1. Tentukan kode shift awal (menggunakan helper tunggal getEffectiveCellBase)
+    const dayShifts = activeStaff.map(st => getEffectiveCellBase(st, d, diffDays, state.month));
 
     // Aturan khusus Siti Nurhaeni: otomatis P pada Sen-Kam selama 10 HK awal Rina atau saat Rina tidak P
     if (isWeekdayWork && d.dow <= 4) {
@@ -1211,7 +1196,8 @@ Login email Admin untuk mengedit jadwal.`);
   const cell = grid[`${staffId}|${iso}`];
 
   document.getElementById("cellModalTitle").textContent = `${st.name} — ${iso}`;
-  document.getElementById("cellCodeSelect").value = cell.code || "P";
+  const codeSel = document.getElementById("cellCodeSelect");
+  codeSel.value = ABSENCE_CODES.includes(cell.code) ? cell.code : (cell.code || "P");
   document.getElementById("cellNoteInput").value = cell.note || "";
   document.getElementById("cellPosSelect").value = state.overrides[`${state.month}|${staffId}|${iso}`]?.pos || "";
   document.getElementById("swapModeSelect").value = "";
@@ -1275,11 +1261,17 @@ function updateSwapPreviewHint() {
 function saveSingleCellEdit() {
   if (!activeCellTarget) return;
   const { staffId, iso } = activeCellTarget;
-  const code = document.getElementById("cellCodeSelect").value;
-  const note = document.getElementById("cellNoteInput").value.trim();
-  const pos = document.getElementById("cellPosSelect").value;
-  const swapMode = document.getElementById("swapModeSelect").value;
-  const partnerId = document.getElementById("swapPartnerSelect").value;
+  const codeEl = document.getElementById("cellCodeSelect");
+  const noteEl = document.getElementById("cellNoteInput");
+  const posEl = document.getElementById("cellPosSelect");
+  const swapModeEl = document.getElementById("swapModeSelect");
+  const partnerEl = document.getElementById("swapPartnerSelect");
+
+  const code = codeEl ? codeEl.value : "P";
+  const note = noteEl ? noteEl.value.trim() : "";
+  const pos = posEl ? posEl.value : "";
+  const swapMode = swapModeEl ? swapModeEl.value : "";
+  const partnerId = partnerEl ? partnerEl.value : "";
 
   const { grid } = computeMonthMatrix();
   const curCell = grid[`${staffId}|${iso}`] || { code: "P", pos: "", note: "" };
@@ -1288,27 +1280,27 @@ function saveSingleCellEdit() {
   const staffLabel = staffObj?.shortName || staffObj?.name.split(",")[0] || "Staf";
   const partnerLabel = partnerObj?.shortName || partnerObj?.name.split(",")[0] || "Partner";
 
-  // Staf utama selalu menyimpan kode & catatan yang dipilih (mis. CT, SKT, IZN, DL, IB, L, P, S, M)
+  const isAbsence = ABSENCE_CODES.includes(code);
   const mainNote = note || (
     swapMode === "TUKAR" && partnerId ? `Tukar shift dengan ${partnerLabel}` :
     swapMode === "GANTI" && partnerId ? `Digantikan oleh ${partnerLabel} (${ABSENCE_LABELS[code] || code})` :
     (ABSENCE_LABELS[code] || "")
   );
 
+  // Simpan override utama terlebih dahulu
   state.overrides[`${state.month}|${staffId}|${iso}`] = {
-    code,
+    code: code,
     note: mainNote,
-    pos: ABSENCE_CODES.includes(code) || code === "L" ? "" : pos
+    pos: (isAbsence || code === "L") ? "" : pos
   };
 
   if (swapMode && partnerId && partnerId !== staffId) {
     const partnerCell = grid[`${partnerId}|${iso}`] || { code: "L", pos: "", note: "" };
     if (swapMode === "TUKAR") {
-      // Tukar shift: staf utama dapat kode partner (jika partner sedang libur/absen dan staf utama absen, partner ambil alih dinas curCell.code)
-      const targetMainCode = (ABSENCE_CODES.includes(code) && !["P", "S", "M", "B"].includes(partnerCell.code))
+      const targetMainCode = (isAbsence && !["P", "S", "M", "B"].includes(partnerCell.code))
         ? code
         : partnerCell.code;
-      const targetPartnerCode = ABSENCE_CODES.includes(code)
+      const targetPartnerCode = isAbsence
         ? (["P", "S", "M", "B"].includes(curCell.code) ? curCell.code : "P")
         : curCell.code;
 
@@ -1316,12 +1308,12 @@ function saveSingleCellEdit() {
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
         code: targetPartnerCode,
         note: note ? `Tukar dengan ${staffLabel} (${note})` : `Tukar dengan ${staffLabel}`,
-        pos: ABSENCE_CODES.includes(code) && ["P", "S", "M", "B"].includes(curCell.code) ? (curCell.pos || "") : ""
+        pos: (isAbsence && ["P", "S", "M", "B"].includes(curCell.code)) ? (curCell.pos || "") : ""
       };
     } else if (swapMode === "GANTI") {
-      // GANTI: staf utama tetap berstatus `code` (mis. CT/SKT/IZN/L), sedangkan partner menggantikan dinas `curCell.code` (default P jika staf utama libur/absen)
+      // Staf utama tetap berstatus `code` (mis. CT, SKT, IZN, L), sedangkan partner menggantikan dinas
       const shiftToCover = ["P", "S", "M", "B"].includes(curCell.code) ? curCell.code : "P";
-      const coveredPos = ["P", "S", "M", "B"].includes(curCell.code) && curCell.pos && !["L", ...ABSENCE_CODES].includes(curCell.pos)
+      const coveredPos = (["P", "S", "M", "B"].includes(curCell.code) && curCell.pos && !["L", ...ABSENCE_CODES].includes(curCell.pos))
         ? curCell.pos
         : "";
 
@@ -1333,6 +1325,7 @@ function saveSingleCellEdit() {
     }
   }
 
+  state.overrides = Object.assign({}, state.overrides);
   persistLocal();
   closeModal("cellModal");
   renderAll();
@@ -1847,9 +1840,8 @@ function getCumulativeLeaveBalance(staff, targetMonth) {
       const refDate = new Date(2026, 11, 1);
       const diffDays = Math.round((dt - refDate) / 86400000);
 
-      const ov = state.overrides?.[`${ym}|${staff.id}|${iso}`];
-      const absInfo = getAbsenceForStaffOnDate(staff, iso, dow);
-      const code = (ov && ov.code) ? ov.code : getBaseShift(staff, dayInfo, diffDays);
+      const eff = getEffectiveCellBase(staff, dayInfo, diffDays, ym);
+      const code = eff.code;
 
       if (staff.group === "TETAP") {
         if (isHoliday || dow === 6) totalEntitlement += 1;
@@ -2060,3 +2052,36 @@ window.addEventListener("DOMContentLoaded", () => {
 </script>
 </body>
 </html>
+
+// ============================================================================
+// FUNGSI TUNGGAL KONSISTEN UNTUK SEL EFEKTIF (OVERRIDE > ABSEN > SIKLUS/GRUP)
+// ============================================================================
+function getEffectiveCellBase(staff, dayInfo, diffDays, monthStr) {
+  const ym = monthStr || dayInfo.iso.slice(0, 7);
+  const key = `${ym}|${staff.id}|${dayInfo.iso}`;
+  const ov = state.overrides ? state.overrides[key] : null;
+  const absInfo = getAbsenceForStaffOnDate(staff, dayInfo.iso, dayInfo.dow);
+
+  let code = getBaseShift(staff, dayInfo, diffDays);
+  let note = absInfo ? absInfo.note : "";
+  let pos = "";
+  let isOverride = false;
+
+  if (ov && typeof ov === "object") {
+    if (ov.code && String(ov.code).trim() !== "") {
+      code = String(ov.code).trim();
+      isOverride = true;
+    }
+    if (ov.note !== undefined && ov.note !== null && String(ov.note).trim() !== "") {
+      note = String(ov.note).trim();
+      isOverride = true;
+    }
+    if (ov.pos && String(ov.pos).trim() !== "") {
+      pos = String(ov.pos).trim();
+      isOverride = true;
+    }
+  }
+
+  return { st: staff, code, note, pos, isOverride };
+}
+
