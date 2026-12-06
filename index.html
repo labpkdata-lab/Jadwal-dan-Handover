@@ -403,13 +403,14 @@
     <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 rounded-lg">
       <div class="font-semibold text-slate-700">Tukar / Ganti Dinas di Tanggal Ini (Opsional)</div>
       <div class="grid grid-cols-2 gap-2">
-        <select id="swapModeSelect" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+        <select id="swapModeSelect" onchange="updateSwapPreviewHint()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
           <option value="">-- Tanpa Tukar/Ganti --</option>
           <option value="TUKAR">TUKAR (Saling tukar shift)</option>
           <option value="GANTI">GANTI (Partner ganti dinas)</option>
         </select>
-        <select id="swapPartnerSelect" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
+        <select id="swapPartnerSelect" onchange="updateSwapPreviewHint()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
       </div>
+      <div id="swapPreviewHint" class="text-[11px] text-slate-600"></div>
     </div>
 
     <div class="flex justify-end gap-2 pt-2">
@@ -1245,7 +1246,30 @@ Login email Admin untuk mengedit jadwal.`);
     .map(({ s, pCode }) => `<option value="${s.id}">${escapeHtml(s.name)} — ${pCode || "-"}</option>`)
     .join("");
 
+  updateSwapPreviewHint();
   openModal("cellModal");
+}
+
+
+function updateSwapPreviewHint() {
+  const hint = document.getElementById("swapPreviewHint");
+  if (!hint || !activeCellTarget) return;
+  const swapMode = document.getElementById("swapModeSelect")?.value || "";
+  const partnerId = document.getElementById("swapPartnerSelect")?.value || "";
+  const code = document.getElementById("cellCodeSelect")?.value || "";
+  if (!swapMode || !partnerId) {
+    hint.textContent = "Pilih GANTI jika staf ini cuti/sakit/izin dan ingin digantikan rekan di kanan, atau TUKAR untuk bertukar shift.";
+    return;
+  }
+  const st = state.staff.find(s => s.id === activeCellTarget.staffId);
+  const pt = state.staff.find(s => s.id === partnerId);
+  const stShort = st?.shortName || st?.name.split(",")[0] || "Staf";
+  const ptShort = pt?.shortName || pt?.name.split(",")[0] || "Partner";
+  if (swapMode === "GANTI") {
+    hint.textContent = `Pratinjau GANTI: ${stShort} akan tercatat ${code} (mengurangi dinas & menambah ABS/cuti), dan ${ptShort} akan bertugas menggantikan dinas pada tanggal ini.`;
+  } else {
+    hint.textContent = `Pratinjau TUKAR: ${stShort} dan ${ptShort} akan saling bertukar status/shift pada tanggal ini.`;
+  }
 }
 
 function saveSingleCellEdit() {
@@ -1258,31 +1282,60 @@ function saveSingleCellEdit() {
   const partnerId = document.getElementById("swapPartnerSelect").value;
 
   const { grid } = computeMonthMatrix();
-  const curCell = grid[`${staffId}|${iso}`];
+  const curCell = grid[`${staffId}|${iso}`] || { code: "P", pos: "", note: "" };
+  const staffObj = state.staff.find(s => s.id === staffId);
+  const partnerObj = state.staff.find(s => s.id === partnerId);
+  const staffLabel = staffObj?.shortName || staffObj?.name.split(",")[0] || "Staf";
+  const partnerLabel = partnerObj?.shortName || partnerObj?.name.split(",")[0] || "Partner";
 
-  state.overrides[`${state.month}|${staffId}|${iso}`] = { code, note, pos };
+  // Staf utama selalu menyimpan kode & catatan yang dipilih (mis. CT, SKT, IZN, DL, IB, L, P, S, M)
+  const mainNote = note || (
+    swapMode === "TUKAR" && partnerId ? `Tukar shift dengan ${partnerLabel}` :
+    swapMode === "GANTI" && partnerId ? `Digantikan oleh ${partnerLabel} (${ABSENCE_LABELS[code] || code})` :
+    (ABSENCE_LABELS[code] || "")
+  );
 
-  if (swapMode && partnerId) {
+  state.overrides[`${state.month}|${staffId}|${iso}`] = {
+    code,
+    note: mainNote,
+    pos: ABSENCE_CODES.includes(code) || code === "L" ? "" : pos
+  };
+
+  if (swapMode && partnerId && partnerId !== staffId) {
+    const partnerCell = grid[`${partnerId}|${iso}`] || { code: "L", pos: "", note: "" };
     if (swapMode === "TUKAR") {
+      // Tukar shift: staf utama dapat kode partner (jika partner sedang libur/absen dan staf utama absen, partner ambil alih dinas curCell.code)
+      const targetMainCode = (ABSENCE_CODES.includes(code) && !["P", "S", "M", "B"].includes(partnerCell.code))
+        ? code
+        : partnerCell.code;
+      const targetPartnerCode = ABSENCE_CODES.includes(code)
+        ? (["P", "S", "M", "B"].includes(curCell.code) ? curCell.code : "P")
+        : curCell.code;
+
+      state.overrides[`${state.month}|${staffId}|${iso}`].code = targetMainCode;
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
-        code: curCell.code,
-        note: `Tukar dengan ${state.staff.find(s => s.id === staffId)?.shortName || ""}`,
-        pos: ""
+        code: targetPartnerCode,
+        note: note ? `Tukar dengan ${staffLabel} (${note})` : `Tukar dengan ${staffLabel}`,
+        pos: ABSENCE_CODES.includes(code) && ["P", "S", "M", "B"].includes(curCell.code) ? (curCell.pos || "") : ""
       };
-      state.overrides[`${state.month}|${staffId}|${iso}`].note = note || `Tukar dengan ${state.staff.find(s => s.id === partnerId)?.shortName || ""}`;
     } else if (swapMode === "GANTI") {
+      // GANTI: staf utama tetap berstatus `code` (mis. CT/SKT/IZN/L), sedangkan partner menggantikan dinas `curCell.code` (default P jika staf utama libur/absen)
+      const shiftToCover = ["P", "S", "M", "B"].includes(curCell.code) ? curCell.code : "P";
+      const coveredPos = ["P", "S", "M", "B"].includes(curCell.code) && curCell.pos && !["L", ...ABSENCE_CODES].includes(curCell.pos)
+        ? curCell.pos
+        : "";
+
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
-        code: curCell.code,
-        note: `Gantikan ${state.staff.find(s => s.id === staffId)?.shortName || ""}`,
-        pos: ""
+        code: shiftToCover,
+        note: note ? `Gantikan ${staffLabel} (${note})` : `Gantikan ${staffLabel}`,
+        pos: coveredPos
       };
-      state.overrides[`${state.month}|${staffId}|${iso}`].code = code === curCell.code ? "L" : code;
     }
   }
 
   persistLocal();
   closeModal("cellModal");
-  renderMatrix();
+  renderAll();
 }
 
 function resetSingleCellAuto() {
