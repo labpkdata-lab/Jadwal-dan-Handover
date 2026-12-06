@@ -2052,36 +2052,3 @@ window.addEventListener("DOMContentLoaded", () => {
 </script>
 </body>
 </html>
-
-// ============================================================================
-// FUNGSI TUNGGAL KONSISTEN UNTUK SEL EFEKTIF (OVERRIDE > ABSEN > SIKLUS/GRUP)
-// ============================================================================
-function getEffectiveCellBase(staff, dayInfo, diffDays, monthStr) {
-  const ym = monthStr || dayInfo.iso.slice(0, 7);
-  const key = `${ym}|${staff.id}|${dayInfo.iso}`;
-  const ov = state.overrides ? state.overrides[key] : null;
-  const absInfo = getAbsenceForStaffOnDate(staff, dayInfo.iso, dayInfo.dow);
-
-  let code = getBaseShift(staff, dayInfo, diffDays);
-  let note = absInfo ? absInfo.note : "";
-  let pos = "";
-  let isOverride = false;
-
-  if (ov && typeof ov === "object") {
-    if (ov.code && String(ov.code).trim() !== "") {
-      code = String(ov.code).trim();
-      isOverride = true;
-    }
-    if (ov.note !== undefined && ov.note !== null && String(ov.note).trim() !== "") {
-      note = String(ov.note).trim();
-      isOverride = true;
-    }
-    if (ov.pos && String(ov.pos).trim() !== "") {
-      pos = String(ov.pos).trim();
-      isOverride = true;
-    }
-  }
-
-  return { st: staff, code, note, pos, isOverride };
-}
-
