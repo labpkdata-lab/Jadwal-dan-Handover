@@ -519,6 +519,47 @@ let currentUser = { email: "", name: "", role: "viewer" };
 let googleAccessToken = null;
 let driveFileId = null;
 
+const SESSION_STORAGE_KEY = "atlm_web_session_v1";
+
+function saveSession() {
+  try {
+    const payload = {
+      currentUser: currentUser || { email: "", name: "", role: "viewer" },
+      googleAccessToken: googleAccessToken || null,
+      driveFileId: driveFileId || null
+    };
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.currentUser && parsed.currentUser.email) {
+      const em = String(parsed.currentUser.email).toLowerCase().trim();
+      currentUser = {
+        email: em,
+        name: parsed.currentUser.name || em,
+        role: isAdminEmail(em) ? "admin" : "viewer"
+      };
+    }
+    if (parsed && parsed.googleAccessToken) {
+      googleAccessToken = parsed.googleAccessToken;
+    }
+    if (parsed && parsed.driveFileId) {
+      driveFileId = parsed.driveFileId;
+    }
+  } catch (e) {}
+}
+
+function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch (e) {}
+}
+
 function getAdminEmailsList() {
   const saved = Array.isArray(state.adminEmails) ? state.adminEmails : [];
   const merged = new Set([
@@ -563,6 +604,8 @@ function requireAdmin(fn) {
 function logoutUser() {
   currentUser = { email: "", name: "", role: "viewer" };
   googleAccessToken = null;
+  driveFileId = null;
+  clearSession();
   applyRolePermissions();
 }
 
@@ -572,20 +615,35 @@ async function handleGoogleAccessToken(token) {
     const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${token}` }
     });
+    if (!res.ok) {
+      // Token mungkin kedaluwarsa saat halaman di-refresh
+      if (currentUser && currentUser.email) {
+        currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+        saveSession();
+        applyRolePermissions();
+      }
+      return;
+    }
     const info = await res.json();
     currentUser = {
       email: (info.email || "").toLowerCase(),
       name: info.name || info.email || "Pengguna",
       role: isAdminEmail(info.email) ? "admin" : "viewer"
     };
+    saveSession();
     applyRolePermissions();
     await loadFromGoogleDrive();
     // Periksa ulang role setelah database Drive termuat (jika ada penambahan admin di Drive)
     currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+    saveSession();
     applyRolePermissions();
   } catch (e) {
     console.error(e);
-    alert("Gagal mengambil profil email Google.");
+    if (currentUser && currentUser.email) {
+      currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+      saveSession();
+      applyRolePermissions();
+    }
   }
 }
 
@@ -615,17 +673,22 @@ async function loadFromGoogleDrive() {
   const listData = await listRes.json();
   if (listData.files && listData.files.length > 0) {
     driveFileId = listData.files[0].id;
+    saveSession();
     const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
       headers: { Authorization: `Bearer ${googleAccessToken}` }
     });
+    if (!fileRes.ok) return;
     const loaded = await fileRes.json();
     if (loaded && loaded.staff) {
       state = loaded;
       if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
-        state.holidays = mergeHolidays(state.holidays);
+      state.holidays = mergeHolidays(state.holidays);
       persistLocal();
+      if (currentUser && currentUser.email) {
+        currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+        saveSession();
+      }
       renderAll();
-      alert("Database berhasil dimuat dari Google Drive.");
     }
   }
 }
@@ -881,9 +944,9 @@ function getEffectiveCellBase(staff, dayInfo, dayIndexFromRef, ym) {
   const key = `${ym || state.month}|${staff.id}|${dayInfo.iso}`;
   const ov = (state.overrides && state.overrides[key]) ? state.overrides[key] : null;
 
-  const code = ov && ov.code ? ov.code : baseCode;
-  const pos = ov && ov.pos ? ov.pos : "";
-  const note = ov && typeof ov.note === "string" ? ov.note : (abs ? abs.note : "");
+  const code = (ov && typeof ov.code === "string" && ov.code.trim() !== "") ? ov.code.trim() : baseCode;
+  const pos = (ov && typeof ov.pos === "string") ? ov.pos.trim() : "";
+  const note = (ov && typeof ov.note === "string" && ov.note.trim() !== "") ? ov.note.trim() : (abs ? abs.note : "");
   return {
     st: staff,
     code,
@@ -1115,12 +1178,13 @@ function renderMatrix() {
       <td class="border border-slate-200 px-2.5 py-1.5 font-medium sticky-col-2 bg-white whitespace-nowrap">${escapeHtml(st.name)}</td>`;
 
     days.forEach(d => {
-      const cell = grid[`${st.id}|${d.iso}`];
-      if (cell.code === "P") cP++;
-      else if (cell.code === "S") cS++;
-      else if (cell.code === "M") cM++;
-      else if (cell.code === "L") cL++;
-      if (ABSENCE_CODES.includes(cell.code)) cAbs++;
+      const cell = grid[`${st.id}|${d.iso}`] || { code: "", pos: "", note: "" };
+      const normCode = String(cell.code || "").trim().toUpperCase();
+      if (normCode === "P") cP++;
+      else if (normCode === "S") cS++;
+      else if (normCode === "M") cM++;
+      else if (normCode === "L") cL++;
+      if (ABSENCE_CODES.includes(normCode)) cAbs++;
 
       const displayVal = mode === "bagian" ? (cell.pos || cell.code) : cell.code;
       const badgeStyle = getCodeBadgeClass(cell.code, mode === "bagian");
@@ -1311,7 +1375,7 @@ function saveSingleCellEdit() {
   const mainNote = note || (
     swapMode === "TUKAR" && partnerId ? `Tukar shift dengan ${partnerLabel}` :
     swapMode === "GANTI" && partnerId ? `Digantikan oleh ${partnerLabel} (${ABSENCE_LABELS[code] || code})` :
-    (ABSENCE_LABELS[code] || "")
+    (isAbsence ? (ABSENCE_LABELS[code] || code) : "")
   );
 
   // Simpan override utama terlebih dahulu
@@ -1947,12 +2011,13 @@ function renderStaffPersonalView() {
 
   days.forEach(d => {
     const cell = grid[`${staff.id}|${d.iso}`] || { code: "-", pos: "", note: "" };
-    if (cell.code === "P") cP++;
-    else if (cell.code === "S") cS++;
-    else if (cell.code === "M") cM++;
-    else if (cell.code === "L") cL++;
-    if (ABSENCE_CODES.includes(cell.code)) cAbs++;
-    if (cell.code === "CT") cCuti++;
+    const normCode = String(cell.code || "").trim().toUpperCase();
+    if (normCode === "P") cP++;
+    else if (normCode === "S") cS++;
+    else if (normCode === "M") cM++;
+    else if (normCode === "L") cL++;
+    if (ABSENCE_CODES.includes(normCode)) cAbs++;
+    if (normCode === "CT") cCuti++;
 
     if (cell.pos && !["L", ...ABSENCE_CODES].includes(cell.pos)) {
       posCounts[cell.pos] = (posCounts[cell.pos] || 0) + 1;
@@ -2062,6 +2127,7 @@ function renderStaffPersonalView() {
 // ============================================================================
 window.addEventListener("DOMContentLoaded", () => {
   loadLocal();
+  loadSession();
 
   if (window.location.hash && window.location.hash.includes("access_token=")) {
     const params = new URLSearchParams(window.location.hash.substring(1));
@@ -2075,6 +2141,10 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   renderAll();
+
+  if (googleAccessToken) {
+    handleGoogleAccessToken(googleAccessToken);
+  }
 });
 </script>
 </body>
