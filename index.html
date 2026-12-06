@@ -1034,15 +1034,24 @@ function removeHolidayDate(dt) {
   renderAll();
 }
 
+function safeRun(fn, label) {
+  try {
+    fn();
+  } catch (err) {
+    console.error("Error in " + label + ":", err);
+  }
+}
+
 function renderAll() {
-  renderMatrix();
-  renderStaffTable();
-  renderHandoverRekap();
-  renderAdminEmailList();
-  populateStaffViewSelect();
-  renderStaffPersonalView();
-  syncSettingsInputs();
-  applyRolePermissions();
+  safeRun(renderMatrix, "renderMatrix");
+  safeRun(renderStaffTable, "renderStaffTable");
+  safeRun(renderHandoverRekap, "renderHandoverRekap");
+  safeRun(renderAdminEmailList, "renderAdminEmailList");
+  safeRun(populateStaffViewSelect, "populateStaffViewSelect");
+  safeRun(renderStaffPersonalView, "renderStaffPersonalView");
+  safeRun(syncSettingsInputs, "syncSettingsInputs");
+  safeRun(renderHolidayList, "renderHolidayList");
+  safeRun(applyRolePermissions, "applyRolePermissions");
 }
 
 function renderMatrix() {
@@ -1852,7 +1861,7 @@ function getCumulativeLeaveBalance(staff, targetMonth) {
       }
 
       if (code === "L") totalLiburUsed += 1;
-      if (code === "CT" || (absInfo && absInfo.code === "CT")) totalCutiDays += 1;
+      if (code === "CT") totalCutiDays += 1;
     }
   });
 
