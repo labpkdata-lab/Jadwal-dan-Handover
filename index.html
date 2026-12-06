@@ -62,6 +62,9 @@
     <button onclick="switchTab('data')" id="tab-data" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
       4. Admin, Import/Export &amp; Pengaturan
     </button>
+    <button onclick="switchTab('stafview')" id="tab-stafview" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+      5. Cek Jadwal &amp; Jatah Staf
+    </button>
   </div>
 </header>
 
@@ -310,6 +313,34 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- TAB 5: CEK JADWAL, POS BAGIAN, JATAH LIBUR & CUTI PER NAMA STAF (VIEWER & ADMIN) -->
+  <section id="panel-stafview" class="hidden space-y-4">
+    <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Pencarian Jadwal, Pos Bagian, Jatah/Tabungan Libur &amp; Cuti Per Nama Staf</h2>
+          <p class="text-xs text-slate-500">Pilih atau cari nama staf untuk melihat ringkasan dinas, pos bagian, jatah/tabungan libur, jumlah cuti/absen pada bulan terpilih, serta rincian jadwal harian.</p>
+        </div>
+        <div class="text-xs text-slate-600">
+          Bulan aktif: <span id="stafViewMonthLabel" class="font-bold text-slate-900"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
+        <div>
+          <label class="block font-semibold mb-1 text-slate-700">Cari Nama Staf</label>
+          <input type="text" id="stafViewSearchInput" oninput="filterStaffViewDropdown()" placeholder="Ketik nama staf (mis. Rina, Asep, Dini)..." class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold mb-1 text-slate-700">Pilih Nama Staf</label>
+          <select id="stafViewSelect" onchange="renderStaffPersonalView()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-medium"></select>
+        </div>
+      </div>
+    </div>
+
+    <div id="stafViewContent" class="space-y-4"></div>
   </section>
 
 </main>
@@ -1022,6 +1053,8 @@ function renderAll() {
   renderStaffTable();
   renderHandoverRekap();
   renderAdminEmailList();
+  populateStaffViewSelect();
+  renderStaffPersonalView();
   syncSettingsInputs();
   applyRolePermissions();
 }
@@ -1183,9 +1216,33 @@ Login email Admin untuk mengedit jadwal.`);
   document.getElementById("swapModeSelect").value = "";
 
   const partnerSel = document.getElementById("swapPartnerSelect");
-  partnerSel.innerHTML = state.staff
+  const curCode = cell.code || "";
+  const isStaffWorking = ["P", "S", "M", "B"].includes(curCode);
+
+  // Jika staf yang diedit sedang dinas (P/S/M/B), prioritaskan rekan yang Libur (L) atau berbeda shift;
+  // Jika staf yang diedit sedang Libur (L)/Absen, prioritaskan rekan yang sedang dinas (P/S/M/B) agar jelas siapa yang dinas pada tanggal tsb.
+  const candidates = state.staff
     .filter(s => s.id !== staffId)
-    .map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${grid[`${s.id}|${iso}`]?.code || ""})</option>`)
+    .map(s => {
+      const pCode = grid[`${s.id}|${iso}`]?.code || "";
+      const pWorking = ["P", "S", "M", "B"].includes(pCode);
+      let rank = 1;
+      if (isStaffWorking) {
+        if (pCode === "L") rank = 0;
+        else if (pWorking && pCode !== curCode) rank = 1;
+        else if (pWorking) rank = 2;
+        else rank = 3; // sedang absen (CT/SKT/DL/IZN/IB/DLL)
+      } else {
+        if (pWorking) rank = 0;
+        else if (pCode === "L") rank = 1;
+        else rank = 2;
+      }
+      return { s, pCode, rank };
+    })
+    .sort((a, b) => a.rank - b.rank || a.s.name.localeCompare(b.s.name));
+
+  partnerSel.innerHTML = candidates
+    .map(({ s, pCode }) => `<option value="${s.id}">${escapeHtml(s.name)} — ${pCode || "-"}</option>`)
     .join("");
 
   openModal("cellModal");
@@ -1659,15 +1716,22 @@ function setViewMode(mode) {
 }
 
 function switchTab(tabName) {
-  ["jadwal", "staf", "handover", "data"].forEach(t => {
-    document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tabName);
+  ["jadwal", "staf", "handover", "data", "stafview"].forEach(t => {
+    const panel = document.getElementById(`panel-${t}`);
+    if (panel) panel.classList.toggle("hidden", t !== tabName);
     const tabBtn = document.getElementById(`tab-${t}`);
-    if (t === tabName) {
-      tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 bg-white";
-    } else {
-      tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900";
+    if (tabBtn) {
+      if (t === tabName) {
+        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-blue-600 text-blue-700 bg-white";
+      } else {
+        tabBtn.className = "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900";
+      }
     }
   });
+  if (tabName === "stafview") {
+    populateStaffViewSelect();
+    renderStaffPersonalView();
+  }
 }
 
 function regenerateMonthSchedule() {
@@ -1696,6 +1760,229 @@ function escapeHtml(str) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+
+// ============================================================================
+// TAB 5: CEK JADWAL, POS BAGIAN, JATAH/TABUNGAN LIBUR & CUTI PER NAMA STAF
+// ============================================================================
+function getCumulativeLeaveBalance(staff, targetMonth) {
+  const months = Object.keys(state.overrides || {})
+    .map(k => k.split("|")[0])
+    .filter(ym => /^\d{4}-\d{2}$/.test(ym) && ym <= targetMonth);
+  months.push("2026-12", targetMonth);
+  const uniqueMonths = Array.from(new Set(months)).sort();
+
+  const [ty, tm] = targetMonth.split("-").map(Number);
+  const targetEndIso = `${ty}-${String(tm).padStart(2, "0")}-${String(new Date(ty, tm, 0).getDate()).padStart(2, "0")}`;
+
+  let totalEntitlement = 0;
+  let totalLiburUsed = 0;
+  let totalCutiDays = 0;
+
+  uniqueMonths.forEach(ym => {
+    const [y, m] = ym.split("-").map(Number);
+    const lastD = new Date(y, m, 0).getDate();
+    for (let d = 1; d <= lastD; d++) {
+      const dt = new Date(y, m - 1, d);
+      const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      if (iso > targetEndIso) break;
+      const dow = dt.getDay();
+      const isHoliday = dow === 0 || (state.holidays || []).includes(iso);
+      const dayInfo = { day: d, iso, dow, dayLetters: ["M", "S", "S", "R", "K", "J", "S"][dow], isHoliday };
+
+      const refDate = new Date(2026, 11, 1);
+      const diffDays = Math.round((dt - refDate) / 86400000);
+
+      const ov = state.overrides?.[`${ym}|${staff.id}|${iso}`];
+      const absInfo = getAbsenceForStaffOnDate(staff, iso, dow);
+      const code = (ov && ov.code) ? ov.code : getBaseShift(staff, dayInfo, diffDays);
+
+      if (staff.group === "TETAP") {
+        if (isHoliday || dow === 6) totalEntitlement += 1;
+      } else if (staff.group === "NONSHIFT" || staff.group.startsWith("MIKRO")) {
+        if (isHoliday) totalEntitlement += 1;
+      } else {
+        totalEntitlement += 0.25;
+      }
+
+      if (code === "L") totalLiburUsed += 1;
+      if (code === "CT" || (absInfo && absInfo.code === "CT")) totalCutiDays += 1;
+    }
+  });
+
+  const roundedEntitlement = Math.round(totalEntitlement * 10) / 10;
+  const savingsBalance = Math.round((roundedEntitlement - totalLiburUsed) * 10) / 10;
+  return {
+    entitlement: roundedEntitlement,
+    liburUsed: totalLiburUsed,
+    savingsBalance,
+    cutiDays: totalCutiDays
+  };
+}
+
+function populateStaffViewSelect(filterText = "") {
+  const sel = document.getElementById("stafViewSelect");
+  if (!sel) return;
+  const prevVal = sel.value;
+  const q = (filterText || "").toLowerCase().trim();
+  const filtered = state.staff.filter(s =>
+    !q ||
+    s.name.toLowerCase().includes(q) ||
+    (s.shortName || "").toLowerCase().includes(q) ||
+    s.group.toLowerCase().includes(q)
+  );
+
+  if (!filtered.length) {
+    sel.innerHTML = `<option value="">-- Tidak ada nama staf yang cocok --</option>`;
+    return;
+  }
+
+  sel.innerHTML = filtered
+    .map(s => `<option value="${s.id}">${escapeHtml(s.name)} — ${s.group}</option>`)
+    .join("");
+
+  if (prevVal && filtered.some(s => s.id === prevVal)) {
+    sel.value = prevVal;
+  }
+}
+
+function filterStaffViewDropdown() {
+  const inp = document.getElementById("stafViewSearchInput");
+  populateStaffViewSelect(inp ? inp.value : "");
+  renderStaffPersonalView();
+}
+
+function renderStaffPersonalView() {
+  const monthLabel = document.getElementById("stafViewMonthLabel");
+  if (monthLabel) monthLabel.textContent = state.month;
+
+  const container = document.getElementById("stafViewContent");
+  const sel = document.getElementById("stafViewSelect");
+  if (!container || !sel) return;
+
+  const staffId = sel.value;
+  const staff = state.staff.find(s => s.id === staffId);
+  if (!staff) {
+    container.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 text-xs text-slate-500">Silakan pilih nama staf terlebih dahulu.</div>`;
+    return;
+  }
+
+  const { days, grid } = computeMonthMatrix();
+  let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0, cCuti = 0;
+  const posCounts = {};
+  const dailyRows = [];
+
+  days.forEach(d => {
+    const cell = grid[`${staff.id}|${d.iso}`] || { code: "-", pos: "", note: "" };
+    if (cell.code === "P") cP++;
+    else if (cell.code === "S") cS++;
+    else if (cell.code === "M") cM++;
+    else if (cell.code === "L") cL++;
+    if (ABSENCE_CODES.includes(cell.code)) cAbs++;
+    if (cell.code === "CT") cCuti++;
+
+    if (cell.pos && !["L", ...ABSENCE_CODES].includes(cell.pos)) {
+      posCounts[cell.pos] = (posCounts[cell.pos] || 0) + 1;
+    }
+
+    const statusLabel = cell.code === "P" ? "Dinas Pagi"
+      : cell.code === "S" ? "Dinas Siang"
+      : cell.code === "M" ? "Dinas Malam"
+      : cell.code === "L" ? "Libur"
+      : cell.code === "B" ? "Bintang / Cadangan"
+      : (ABSENCE_LABELS[cell.code] || cell.code);
+
+    dailyRows.push({
+      iso: d.iso,
+      day: d.day,
+      dayLetters: d.dayLetters,
+      isHoliday: d.isHoliday,
+      code: cell.code,
+      statusLabel,
+      pos: cell.pos || "-",
+      note: cell.note || "-"
+    });
+  });
+
+  const liburBal = getCumulativeLeaveBalance(staff, state.month);
+  const posSummaryHtml = Object.keys(posCounts).length
+    ? Object.entries(posCounts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([pos, cnt]) => `<span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 font-semibold">${escapeHtml(pos)}: ${cnt} hari</span>`)
+        .join(" ")
+    : `<span class="text-slate-500">Tidak ada penempatan pos bagian khusus pada bulan ini.</span>`;
+
+  const absDetails = (staff.absences || []).filter(a => a.start.slice(0, 7) <= state.month && a.end.slice(0, 7) >= state.month);
+  const absInfoHtml = absDetails.length
+    ? absDetails.map(a => `<div class="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-1.5">
+        <b>${escapeHtml(a.type)}</b> (${a.start} s/d ${a.end}) — ${escapeHtml(a.note || ABSENCE_LABELS[a.type] || "")}
+      </div>`).join("")
+    : `<div class="text-xs text-slate-500">Tidak ada catatan cuti/absen rentang tanggal pada bulan ${state.month}.</div>`;
+
+  let html = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+        <div class="text-slate-500 font-medium">Rekap Dinas Bulan ${escapeHtml(state.month)}</div>
+        <div class="text-lg font-bold text-slate-900 mt-1">P:${cP} • S:${cS} • M:${cM}</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">Total hari kerja shift/pos aktif</div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+        <div class="text-slate-500 font-medium">Jatah &amp; Tabungan Libur</div>
+        <div class="text-lg font-bold text-emerald-700 mt-1">Libur Bln Ini: ${cL} hr</div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Akumulasi s/d ${escapeHtml(state.month)}: Hak ±<b>${liburBal.entitlement}</b> • Terpakai <b>${liburBal.liburUsed}</b> • Tabungan: <b>${liburBal.savingsBalance >= 0 ? "+" : ""}${liburBal.savingsBalance}</b></div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+        <div class="text-slate-500 font-medium">Jumlah Cuti Bulan Ini (CT)</div>
+        <div class="text-lg font-bold text-rose-700 mt-1">${cCuti} Hari</div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Total ketidakhadiran (CT/SKT/DL/IZN/IB/DLL): <b>${cAbs} hari</b></div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
+        <div class="text-slate-500 font-medium">Kelompok &amp; Nama Panggilan</div>
+        <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(staff.shortName || staff.name)}</div>
+        <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(staff.group)} (Offset ${staff.offset || 0})</div>
+      </div>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+      <div class="font-bold text-slate-800">Rekap Pos Bagian Bulan ${escapeHtml(state.month)} — ${escapeHtml(staff.name)}</div>
+      <div class="flex flex-wrap gap-2 pt-1">${posSummaryHtml}</div>
+      <div class="pt-2 space-y-1">${absInfoHtml}</div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+      <table class="min-w-full border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-100 text-slate-700">
+            <th class="border border-slate-200 px-2.5 py-1.5 text-center w-16">Tanggal</th>
+            <th class="border border-slate-200 px-2.5 py-1.5 text-center w-14">Hari</th>
+            <th class="border border-slate-200 px-2.5 py-1.5 text-center w-20">Kode</th>
+            <th class="border border-slate-200 px-2.5 py-1.5 text-left">Keterangan Shift / Status</th>
+            <th class="border border-slate-200 px-2.5 py-1.5 text-center w-24">Pos Bagian</th>
+            <th class="border border-slate-200 px-2.5 py-1.5 text-left">Catatan / Alasan</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+  dailyRows.forEach(r => {
+    const rowBg = r.isHoliday ? "bg-rose-50/40" : "bg-white";
+    html += `<tr class="${rowBg} hover:bg-slate-50">
+      <td class="border border-slate-200 px-2.5 py-1.5 text-center font-semibold">${r.iso}</td>
+      <td class="border border-slate-200 px-2.5 py-1.5 text-center ${r.isHoliday ? "text-rose-700 font-bold" : ""}">${r.dayLetters} (${r.day})</td>
+      <td class="border border-slate-200 px-2.5 py-1.5 text-center">
+        <span class="inline-block px-2 py-0.5 rounded font-semibold ${getCodeBadgeClass(r.code, false)}">${escapeHtml(r.code)}</span>
+      </td>
+      <td class="border border-slate-200 px-2.5 py-1.5">${escapeHtml(r.statusLabel)}</td>
+      <td class="border border-slate-200 px-2.5 py-1.5 text-center font-semibold">${escapeHtml(r.pos)}</td>
+      <td class="border border-slate-200 px-2.5 py-1.5 text-slate-600">${escapeHtml(r.note)}</td>
+    </tr>`;
+  });
+
+  html += `</tbody></table></div>`;
+  container.innerHTML = html;
 }
 
 // ============================================================================
