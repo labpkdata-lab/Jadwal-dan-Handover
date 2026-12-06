@@ -875,6 +875,24 @@ function getBaseShift(staff, dayInfo, dayIndexFromRef) {
   return ROTATION_CYCLE[idx];
 }
 
+function getEffectiveCellBase(staff, dayInfo, dayIndexFromRef, ym) {
+  const baseCode = getBaseShift(staff, dayInfo, dayIndexFromRef);
+  const abs = getAbsenceForStaffOnDate(staff, dayInfo.iso, dayInfo.dow);
+  const key = `${ym || state.month}|${staff.id}|${dayInfo.iso}`;
+  const ov = (state.overrides && state.overrides[key]) ? state.overrides[key] : null;
+
+  const code = ov && ov.code ? ov.code : baseCode;
+  const pos = ov && ov.pos ? ov.pos : "";
+  const note = ov && typeof ov.note === "string" ? ov.note : (abs ? abs.note : "");
+  return {
+    st: staff,
+    code,
+    pos,
+    note,
+    isOverride: Boolean(ov)
+  };
+}
+
 function computeMonthMatrix() {
   const days = getDaysInMonth(state.month);
   const [y, m] = state.month.split("-").map(Number);
