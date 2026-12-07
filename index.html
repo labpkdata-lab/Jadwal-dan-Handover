@@ -1,367 +1,2518 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jadwal &amp; Handover</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sistem Jadwal ATLM &amp; HandOver Laboratorium</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; }
+  .sticky-col-1 { position: sticky; left: 0; z-index: 20; background-color: inherit; }
+  .sticky-col-2 { position: sticky; left: 42px; z-index: 20; background-color: inherit; }
+  .abs-note-dot::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background-color: #7f1d1d;
+  }
+  .theme-olive-header {
+    background: linear-gradient(135deg, #3f4e2f 0%, #556741 58%, #7f1d1d 100%);
+    color: #fafaf7;
+  }
+  .btn-olive {
+    background-color: #4d5d3b;
+    color: #ffffff;
+  }
+  .btn-olive:hover {
+    background-color: #3b482c;
+  }
+  .btn-deepred {
+    background-color: #881337;
+    color: #ffffff;
+  }
+  .btn-deepred:hover {
+    background-color: #7f1d1d;
+  }
+  .card-olive {
+    background-color: #ffffff;
+    border: 1px solid #d5dccb;
+  }
+  .card-deepred-soft {
+    background-color: #fef2f2;
+    border: 1px solid #fecaca;
+  }
+  .cal-day-btn {
+    transition: all 0.14s ease;
+  }
+  .cal-day-btn:hover {
+    transform: translateY(-1px);
+  }
+</style>
 </head>
-<body class="flex min-h-screen bg-slate-100 text-slate-800 antialiased">
-  <div class="flex-1 flex flex-col">
-    <!-- Header -->
-    <header class="bg-white border-b border-slate-200 px-6 py-4">
-      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-bold text-slate-900">Jadwal &amp; Handover</h1>
-          <p class="text-sm text-slate-500">Ringkasan jadwal tugas dan serah terima pekerjaan harian</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button
-            id="btnResetData"
-            type="button"
-            class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-          >
-            Reset Contoh Data
-          </button>
-        </div>
-      </div>
-    </header>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
 
-    <!-- Main Content -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-6 py-6 space-y-6">
-      <!-- Ringkasan -->
-      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Item</p>
-          <p id="statTotal" class="mt-1 text-2xl font-bold text-slate-900">0</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Jadwal</p>
-          <p id="statJadwal" class="mt-1 text-2xl font-bold text-blue-600">0</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Handover</p>
-          <p id="statHandover" class="mt-1 text-2xl font-bold text-emerald-600">0</p>
-        </div>
-      </section>
+<!-- NAVBAR -->
+<header class="theme-olive-header border-b border-[#2f3a22] sticky top-0 z-30 shadow-sm">
+  <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-bold text-white tracking-tight">Jadwal ATLM &amp; HandOver Lab</h1>
+      <p class="text-xs text-[#e8eedf]">Rotasi shift, penempatan bagian, absen/resign, serah terima shift &amp; sinkronisasi Google Drive</p>
+    </div>
 
-      <!-- Form & Daftar -->
-      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Form Tambah Item -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
-          <h2 class="text-base font-semibold text-slate-900 mb-4">Tambah Jadwal / Handover</h2>
-          <form id="itemForm" class="space-y-4">
-            <div>
-              <label for="itemType" class="block text-sm font-medium text-slate-700 mb-1">Jenis</label>
-              <select
-                id="itemType"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="Jadwal">Jadwal</option>
-                <option value="Handover">Handover</option>
-              </select>
-            </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs">
+      <span id="userRoleBadge" class="px-2.5 py-1.5 rounded-lg bg-[#f4f6f0] text-[#2f3a22] font-semibold border border-[#b9c5a9]">
+        Belum login (VIEWER)
+      </span>
+      <button id="btnGoogleDrive" onclick="connectGoogleDrive()" class="px-3 py-1.5 rounded-lg btn-olive font-semibold border border-[#7c9063]">
+        Hubungkan Google Drive
+      </button>
+      <button id="btnSaveDrive" data-admin-only="true" onclick="requireAdmin(() => saveToGoogleDrive())" class="px-3 py-1.5 rounded-lg btn-deepred font-semibold border border-rose-300/40">
+        Simpan ke Drive
+      </button>
+      <button id="btnLogout" onclick="logoutUser()" class="px-2.5 py-1.5 rounded-lg bg-[#2a341e] hover:bg-[#1e2615] text-[#f4f6f0] font-medium border border-[#62754c]">
+        Keluar
+      </button>
+    </div>
+  </div>
 
-            <div>
-              <label for="itemTitle" class="block text-sm font-medium text-slate-700 mb-1">Judul / Aktivitas</label>
-              <input
-                id="itemTitle"
-                type="text"
-                required
-                placeholder="Contoh: Serah terima shift sore"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+  <!-- TABS -->
+  <div class="max-w-[1600px] mx-auto px-4 flex gap-1 border-t border-[#596b43] bg-[#344126] overflow-x-auto">
+    <button onclick="switchTab('home')" id="tab-home" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-rose-300 text-white bg-[#7f1d1d]">
+      Home
+    </button>
+    <button onclick="switchTab('jadwal')" id="tab-jadwal" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
+1. Jadwal &amp; Penempatan
+    </button>
+    <button onclick="switchTab('staf')" id="tab-staf" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
+2. Staf, Absen &amp; Resign
+    </button>
+    <button onclick="switchTab('handover')" id="tab-handover" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
+3. HandOver Shift Lab
+    </button>
+    <button onclick="switchTab('data')" id="tab-data" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
+4. Admin, Import/Export &amp; Pengaturan
+    </button>
+    <button onclick="switchTab('stafview')" id="tab-stafview" class="tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]">
+5. Cek Jadwal &amp; Jatah Staf
+    </button>
+  </div>
+</header>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
-              <div>
-                <label for="itemPic" class="block text-sm font-medium text-slate-700 mb-1">PIC / Penanggung Jawab</label>
-                <input
-                  id="itemPic"
-                  type="text"
-                  required
-                  placeholder="Contoh: Tim Operasional"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+<main class="max-w-[1600px] mx-auto px-4 py-4 space-y-4">
 
-              <div>
-                <label for="itemTime" class="block text-sm font-medium text-slate-700 mb-1">Waktu / Target</label>
-                <input
-                  id="itemTime"
-                  type="text"
-                  required
-                  placeholder="Contoh: 14:00 WIB"
-                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label for="itemNotes" class="block text-sm font-medium text-slate-700 mb-1">Catatan</label>
-              <textarea
-                id="itemNotes"
-                rows="3"
-                placeholder="Detail status, link, atau catatan penting..."
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              ></textarea>
-            </div>
-
-            <button
-              type="submit"
-              class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition cursor-pointer"
-            >
-              Simpan Item
-            </button>
-          </form>
-        </div>
-
-        <!-- Daftar Item -->
-        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <h2 class="text-base font-semibold text-slate-900">Daftar Aktivitas</h2>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                data-filter="ALL"
-                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white cursor-pointer"
-              >
-                Semua
-              </button>
-              <button
-                type="button"
-                data-filter="Jadwal"
-                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
-              >
-                Jadwal
-              </button>
-              <button
-                type="button"
-                data-filter="Handover"
-                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
-              >
-                Handover
+  <!-- TAB 0: HOME (HALAMAN DEPAN INTERAKTIF) -->
+  <section id="panel-home" class="space-y-4">
+    <!-- Baris Atas: Jam Real-Time, Ringkasan Hari Ini & Aksi Cepat -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 rounded-2xl p-4 text-white shadow-sm" style="background: linear-gradient(135deg, #3f4e2f 0%, #556741 65%, #7f1d1d 100%);">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-block text-[11px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full bg-black/25 text-[#f4f6f0]">Waktu Berjalan (WIB)</span>
+            <div id="homeLiveClock" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-2">--:--:--</div>
+            <div id="homeLiveDate" class="text-xs sm:text-sm text-[#eef2e6] mt-1 font-medium">Memuat tanggal...</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-[#e2e8d8]">Tanggal Dipilih</div>
+            <div id="homeSelectedDateBadge" class="mt-1 inline-block px-2.5 py-1 rounded-lg bg-[#7f1d1d] border border-rose-300/40 text-xs font-bold text-white">--</div>
+            <div class="mt-2">
+              <button type="button" onclick="selectHomeToday()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white">
+                Ke Hari Ini
               </button>
             </div>
           </div>
-
-          <div id="itemList" class="space-y-3"></div>
         </div>
-      </section>
-    </main>
+        <div id="homeQuickStats" class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/20 text-xs"></div>
+      </div>
+
+      <!-- Kalender Bulanan Interaktif -->
+      <div class="lg:col-span-7 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-[#2f3a22]">Kalender Interaktif &amp; Pemantau Pesanan</h2>
+            <p class="text-[11px] text-[#566447]">Klik tanggal mana pun untuk melihat rekap petugas dinas, pesanan cuti/libur, atau menambahkan catatan pesanan.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" onclick="stepHomeMonth(-1)" class="px-2.5 py-1 rounded-lg bg-[#eef2e6] hover:bg-[#dfe7d2] text-[#2f3a22] font-bold">◀</button>
+            <input type="month" id="homeMonthPicker" onchange="changeHomeMonth(this.value)" class="border border-[#b9c5a9] rounded-lg px-2 py-1 text-xs font-semibold text-[#2f3a22] bg-[#fafbf8]" />
+            <button type="button" onclick="stepHomeMonth(1)" class="px-2.5 py-1 rounded-lg bg-[#eef2e6] hover:bg-[#dfe7d2] text-[#2f3a22] font-bold">▶</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#4d5d3b]">
+          <div class="py-1 text-[#7f1d1d]">Min</div>
+          <div class="py-1">Sen</div>
+          <div class="py-1">Sel</div>
+          <div class="py-1">Rab</div>
+          <div class="py-1">Kam</div>
+          <div class="py-1">Jum</div>
+          <div class="py-1">Sab</div>
+        </div>
+        <div id="homeCalendarGrid" class="grid grid-cols-7 gap-1.5 text-xs"></div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[#4d5d3b] border-t border-[#e5ebd9]">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#7f1d1d] inline-block"></span> Tanggal terpilih / Libur</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#4d5d3b] inline-block"></span> Ada catatan pesanan</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block"></span> Belum terpasang di jadwal</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Baris Bawah: Notes Pesanan Cuti/Libur Pembuat Jadwal + Rekap Petugas Dinas Per Tanggal -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <!-- Notes Pesanan Cuti / Libur -->
+      <div class="xl:col-span-5 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-[#e5ebd9] pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-[#7f1d1d]">Notes Pesanan Cuti / Libur (Draft Pembuat Jadwal)</h2>
+            <p class="text-[11px] text-[#566447]">Catat request cuti, tukar libur, atau izin staf sebelum sempat diubah di matriks jadwal.</p>
+          </div>
+          <span id="homePendingNotesBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#fef2f2] text-[#7f1d1d] border border-[#fecaca]">0 pesanan</span>
+        </div>
+
+        <form onsubmit="addHomeScheduleNote(event)" class="bg-[#f7f9f4] border border-[#dce3d2] rounded-xl p-3 space-y-2 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Nama Staf</label>
+              <select id="homeNoteStaffSelect" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]"></select>
+            </div>
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Jenis Pesanan</label>
+              <select id="homeNoteTypeSelect" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]">
+                <option value="CT">Pesanan Cuti (CT)</option>
+                <option value="L">Pesanan Libur (L)</option>
+                <option value="IZN">Pesanan Izin (IZN)</option>
+                <option value="SKT">Catatan Sakit (SKT)</option>
+                <option value="DL">Dinas Luar / Workshop (DL)</option>
+                <option value="TUKAR">Tukar / Request Shift</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Dari Tanggal</label>
+              <input type="date" id="homeNoteStart" required class="w-full border border-[#b9c5a9] rounded-lg px-2 py-1.5 bg-white text-[#2f3a22]" />
+            </div>
+            <div>
+              <label class="block font-semibold text-[#2f3a22] mb-1">Sampai Tanggal</label>
+              <input type="date" id="homeNoteEnd" required class="w-full border border-[#b9c5a9] rounded-lg px-2 py-1.5 bg-white text-[#2f3a22]" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-[#2f3a22] mb-1">Catatan Pesanan</label>
+            <input type="text" id="homeNoteText" placeholder="Misal: Pesan libur acara keluarga / cuti nikah (belum diinput ke jadwal)" class="w-full border border-[#b9c5a9] rounded-lg px-2.5 py-1.5 bg-white text-[#2f3a22]" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg btn-deepred font-semibold text-xs">
+              + Simpan Catatan Pesanan
+            </button>
+          </div>
+        </form>
+
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <div class="inline-flex rounded-lg border border-[#c9d3bc] overflow-hidden">
+            <button type="button" id="noteFilter-all" onclick="setHomeNoteFilter('all')" class="px-2.5 py-1 font-semibold bg-[#4d5d3b] text-white">Semua</button>
+            <button type="button" id="noteFilter-pending" onclick="setHomeNoteFilter('pending')" class="px-2.5 py-1 font-semibold bg-white text-[#2f3a22]">Belum Masuk Jadwal</button>
+            <button type="button" id="noteFilter-applied" onclick="setHomeNoteFilter('applied')" class="px-2.5 py-1 font-semibold bg-white text-[#2f3a22]">Sudah Diterapkan</button>
+          </div>
+          <span id="homeNoteDateHint" class="text-[#566447] font-medium"></span>
+        </div>
+
+        <div id="homeNotesList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1 text-xs"></div>
+      </div>
+
+      <!-- Rekap Jumlah Staf Dinas Per Tanggal Berjalan Beserta Shift & Bagiannya -->
+      <div class="xl:col-span-7 card-olive rounded-2xl p-4 shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ebd9] pb-2.5">
+          <div>
+            <h2 id="homeRosterHeading" class="text-sm font-bold text-[#2f3a22]">Rekap Petugas Dinas Per Tanggal</h2>
+            <p class="text-[11px] text-[#566447]">Rincian jumlah staf yang bertugas beserta shift dan pos bagiannya pada tanggal terpilih.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <input type="text" id="homeRosterSearch" oninput="renderHomeDailyRoster()" placeholder="Cari nama / bagian..." class="border border-[#b9c5a9] rounded-lg px-2.5 py-1 text-xs bg-[#fafbf8]" />
+            <button type="button" onclick="openScheduleForSelectedHomeDate()" class="px-3 py-1 rounded-lg btn-olive font-semibold text-xs">
+              Buka di Matriks Jadwal →
+            </button>
+          </div>
+        </div>
+
+        <div id="homeShiftSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        <div id="homeDailyRosterContainer" class="space-y-3 max-h-[430px] overflow-y-auto pr-1 text-xs"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 1: JADWAL & PENEMPATAN -->
+  <section id="panel-jadwal" class="hidden space-y-4">
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <label class="font-medium text-slate-700">Bulan:</label>
+        <input type="month" id="inputMonth" onchange="changeMonth(this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1.5" />
+
+        <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden ml-2">
+          <button onclick="setViewMode('shift')" id="mode-shift" class="px-3 py-1.5 font-medium bg-blue-600 text-white">Kode Shift</button>
+          <button onclick="setViewMode('bagian')" id="mode-bagian" class="px-3 py-1.5 font-medium bg-white text-slate-700 hover:bg-slate-50">Pos Bagian</button>
+          <button onclick="setViewMode('perpos')" id="mode-perpos" class="px-3 py-1.5 font-medium bg-white text-slate-700 hover:bg-slate-50">Jadwal Per Pos</button>
+          <button onclick="setViewMode('mikro')" id="mode-mikro" class="px-3 py-1.5 font-medium bg-white text-slate-700 hover:bg-slate-50">Tim Mikro (4)</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button data-admin-only="true" onclick="requireAdmin(() => autoOptimizeMonthLeave())" class="px-3 py-1.5 rounded-lg btn-olive font-semibold" title="Alokasikan sisa jatah L (blok MM + tanggal merah + tabungan L) tanpa melanggar kuota minimal">
+          Alokasi Otomatis Jatah L
+        </button>
+        <button data-admin-only="true" onclick="requireAdmin(() => regenerateMonthSchedule())" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium">
+          Generate Ulang Bulan
+        </button>
+        <button onclick="exportScheduleExcel()" class="px-3 py-1.5 rounded-lg btn-deepred font-medium">
+          Export .XLSX
+        </button>
+      </div>
+    </div>
+
+    <!-- LEGENDA & WARNING -->
+    <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-semibold text-slate-600">Kode:</span>
+        <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold">P = Pagi</span>
+        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">S = Siang</span>
+        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold">M = Malam</span>
+        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">L = Libur</span>
+        <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold">CT / SKT / DL / IZN / IB / DLL = Absen</span>
+        <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">B = Bintang</span>
+        <span class="text-slate-500">• Titik merah tua = ada catatan alasan absen (arah/klik sel)</span>
+      </div>
+      <div id="warningSummary" class="font-semibold text-amber-700"></div>
+    </div>
+
+    <!-- MATRIX CONTAINER -->
+    <div id="matrixContainer" class="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-xs"></div>
+  </section>
+
+  <!-- TAB 2: STAF, ABSEN & RESIGN -->
+  <section id="panel-staf" class="hidden space-y-4">
+    <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">Daftar Staf ATLM Aktif &amp; Manajemen Absen / Resign</h2>
+        <p class="text-xs text-slate-500">Edit nama/gelar/nama singkat, kelompok (TETAP, NONSHIFT, ROTASI, MIKRO), peran khusus pos, rentang absen, atau keluarkan staf yang resign langsung dari aplikasi.</p>
+      </div>
+      <button data-admin-only="true" onclick="requireAdmin(() => openStaffModal(null))" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+        + Tambah Staf ATLM Baru
+      </button>
+    </div>
+
+    <div id="staffTableContainer" class="bg-white rounded-xl border border-slate-200 overflow-x-auto"></div>
+
+    <div id="resignArchiveBox" class="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
+      <h3 class="text-sm font-bold text-slate-800">Arsip Staf Resign (Dikeluarkan dari Jadwal Aktif)</h3>
+      <div id="resignListContainer" class="text-xs text-slate-600">Belum ada staf resign tercatat.</div>
+    </div>
+  </section>
+
+  <!-- TAB 3: HANDOVER SHIFT LAB -->
+  <section id="panel-handover" class="hidden space-y-4">
+    <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Form Serah Terima (HandOver) Shift Laboratorium</h2>
+          <p class="text-xs text-slate-500">Dapat diisi oleh Admin maupun Viewer sesuai tanggal dan shift yang berjalan.</p>
+        </div>
+      </div>
+
+      <form id="handoverForm" onsubmit="submitHandover(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Lokasi Lab</label>
+          <select id="hoLokasi" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Lab Poli</option>
+            <option>Lab Pusat</option>
+            <option>Lab IGD</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Waktu Shift</label>
+          <select id="hoShift" onchange="autoFillHandoverStaff()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option value="P">Shift Pagi</option>
+            <option value="S">Shift Siang</option>
+            <option value="M">Shift Malam</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Tanggal Shift</label>
+          <input type="date" id="hoTanggal" onchange="autoFillHandoverStaff()" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Petugas ATLM (Otomatis / Edit)</label>
+          <input type="text" id="hoAtlm" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">Petugas Admin</label>
+          <input type="text" id="hoAdmin" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Pendingan dari shift sebelumnya?</label>
+          <select id="hoPendingIn" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Tidak</option>
+            <option>Ya</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Pendingan untuk shift selanjutnya</label>
+          <input type="text" id="hoPendingOut" value="-" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Pelaporan Nilai Kritis</label>
+          <select id="hoKritisStatus" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Terlapor Semua</option>
+            <option>Ada yang belum terlapor</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">Kendala nilai kritis (barcode / '-')</label>
+          <input type="text" id="hoKritisNote" value="-" required class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Kendala alat / fasilitas lab</label>
+          <select id="hoAlatStatus" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Tidak ada</option>
+            <option>Ada</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Sudah lapor ke</label>
+          <select id="hoLaporKe" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Koordinator Lab</option>
+            <option>Teknisi / Vendor alat</option>
+            <option>Bagian Umum / Sarpras</option>
+            <option>Lapor di group</option>
+            <option>Belum lapor</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold mb-1">Keterangan singkat kendala alat</label>
+          <input type="text" id="hoAlatNote" value="-" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">(Khusus Admin) WA pasien</label>
+          <select id="hoWa" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+            <option>Sudah terbalas semua</option>
+            <option>Ada yang belum terbalas</option>
+            <option>Tidak ada WA masuk</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold mb-1">Operan pekerjaan administrasi (jika ada)</label>
+          <input type="text" id="hoOperanAdmin" value="-" class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+        </div>
+        <div class="flex items-end">
+          <div class="flex gap-2 w-full">
+            <button type="submit" id="btnSubmitHandover" class="flex-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan Laporan HandOver</button>
+            <button type="button" id="btnCancelEditHandover" onclick="cancelEditHandover()" class="hidden py-2 px-3 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold">Batal</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div id="handoverRekapContainer" class="bg-white p-4 rounded-xl border border-slate-200 overflow-x-auto"></div>
+  </section>
+
+  <!-- TAB 4: ADMIN, IMPORT / EXPORT & PENGATURAN -->
+  <section id="panel-data" class="hidden space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- KELOLA EMAIL ADMIN LANGSUNG DI APLIKASI -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
+        <h2 class="text-base font-bold text-slate-900">Daftar Email Admin</h2>
+        <p class="text-slate-500">Email di bawah otomatis mendapat hak <b>ADMIN</b> saat login Google. Admin dapat menambah/menghapus email admin kapan saja setelah launch (klik <b>Simpan ke Drive</b> agar tersinkron ke semua perangkat).</p>
+
+        <div data-admin-only="true" class="flex gap-2">
+          <input type="email" id="newAdminEmailInput" placeholder="nama.admin@gmail.com" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+          <button type="button" onclick="requireAdmin(() => addAdminEmail())" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+            + Tambah
+          </button>
+        </div>
+
+        <div id="adminEmailListContainer" class="space-y-1 max-h-56 overflow-y-auto border border-slate-200 rounded-lg p-2 bg-slate-50"></div>
+      </div>
+
+      <!-- IMPORT / EXPORT -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
+        <h2 class="text-base font-bold text-slate-900">Import &amp; Export File</h2>
+        <p class="text-slate-500">Unggah file <code>Jadwal ATLM Otomatis.xlsx</code> untuk memperbarui daftar staf, kelompok, offset, dan absen secara otomatis.</p>
+        <input type="file" id="excelFileInput" data-admin-only="true" accept=".xlsx,.xls" onchange="requireAdmin(() => handleExcelUpload(event))" class="block w-full text-xs border border-slate-300 rounded-lg p-2" />
+        <div class="pt-2 flex flex-wrap gap-2">
+          <button onclick="exportScheduleExcel()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+            Download Jadwal (.xlsx)
+          </button>
+          <button onclick="exportJsonBackup()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold">
+            Download Backup JSON
+          </button>
+          <button data-admin-only="true" onclick="requireAdmin(() => resetToDefaultTemplate())" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold">
+            Reset Staf Bawaan Excel
+          </button>
+        </div>
+      </div>
+
+      <!-- PENGATURAN KUOTA & GOOGLE DRIVE -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3 text-xs">
+        <h2 class="text-base font-bold text-slate-900">Pengaturan Kuota &amp; Google Drive</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold mb-1">Min Pagi (Sen-Jum)</label>
+            <input type="number" id="cfgMinPagiWeekday" data-admin-action="true" onchange="updateQuotaConfig()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Min Pagi (Sabtu)</label>
+            <input type="number" id="cfgMinPagiSat" data-admin-action="true" onchange="updateQuotaConfig()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Min Pagi (Min/Libur) &amp; S/M</label>
+            <input type="number" id="cfgMinOther" data-admin-action="true" onchange="updateQuotaConfig()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold mb-1">Google OAuth Client ID</label>
+            <input type="text" id="cfgClientId" placeholder="xxxx.apps.googleusercontent.com" class="w-full border border-slate-300 rounded-lg px-2 py-1.5" />
+          </div>
+        </div>
+        <p class="text-slate-500">Pastikan semua email Admin juga diberi akses editor pada folder/file database di Google Drive Anda.</p>
+
+        <div class="border-t pt-3 space-y-2">
+          <div class="font-bold text-slate-800">Kalender Tanggal Merah &amp; Cuti Bersama</div>
+          <p class="text-slate-500">Tanggal di bawah otomatis meliburkan staf <b>TETAP</b>, <b>NONSHIFT</b>, dan <b>MIKRO</b> (serta merah di header kalender).</p>
+          <div data-admin-only="true" class="flex gap-2">
+            <input type="date" id="newHolidayDateInput" class="flex-1 border border-slate-300 rounded-lg px-2 py-1.5" />
+            <button type="button" onclick="requireAdmin(() => addHolidayDate())" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">+ Tambah Libur</button>
+          </div>
+          <div id="holidayListContainer" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 border border-slate-200 rounded-lg bg-slate-50"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: CEK JADWAL, POS BAGIAN, JATAH LIBUR & CUTI PER NAMA STAF (VIEWER & ADMIN) -->
+  <section id="panel-stafview" class="hidden space-y-4">
+    <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Pencarian Jadwal, Pos Bagian, Jatah/Tabungan Libur &amp; Cuti Per Nama Staf</h2>
+          <p class="text-xs text-slate-500">Pilih atau cari nama staf untuk melihat ringkasan dinas, pos bagian, jatah/tabungan libur, jumlah cuti/absen pada bulan terpilih, serta rincian jadwal harian.</p>
+        </div>
+        <div class="text-xs text-slate-600">
+          Bulan aktif: <span id="stafViewMonthLabel" class="font-bold text-slate-900"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
+        <div>
+          <label class="block font-semibold mb-1 text-slate-700">Cari Nama Staf</label>
+          <input type="text" id="stafViewSearchInput" oninput="filterStaffViewDropdown()" placeholder="Ketik nama staf (mis. Rina, Asep, Dini)..." class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block font-semibold mb-1 text-slate-700">Pilih Nama Staf</label>
+          <select id="stafViewSelect" onchange="renderStaffPersonalView()" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-medium"></select>
+        </div>
+      </div>
+    </div>
+
+    <div id="stafViewContent" class="space-y-4"></div>
+  </section>
+
+</main>
+
+<!-- MODAL EDIT SEL JADWAL -->
+<div id="cellModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-4 space-y-3 text-xs shadow-xl">
+    <div class="flex items-center justify-between border-b pb-2">
+      <h3 id="cellModalTitle" class="font-bold text-sm text-slate-900">Edit Jadwal</h3>
+      <button onclick="closeModal('cellModal')" class="text-slate-500 hover:text-slate-800 font-bold">✕</button>
+    </div>
+
+    <div>
+      <label class="block font-semibold mb-1">Kode Shift / Ketidakhadiran</label>
+      <select id="cellCodeSelect" onchange="updateSwapPreviewHint()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+        <option value="P">P — Pagi</option>
+        <option value="S">S — Siang</option>
+        <option value="M">M — Malam</option>
+        <option value="L">L — Libur</option>
+        <option value="B">B — Bintang (Cadangan / Insidentil)</option>
+        <option value="CT">CT — Cuti</option>
+        <option value="SKT">SKT — Sakit</option>
+        <option value="DL">DL — Workshop / Dinas Luar</option>
+        <option value="IZN">IZN — Izin</option>
+        <option value="IB">IB — Izin Belajar</option>
+        <option value="DLL">DLL — Alasan Lainnya</option>
+      </select>
+    </div>
+
+    <div>
+      <label class="block font-semibold mb-1">Catatan / Alasan Absen atau Keterangan</label>
+      <input type="text" id="cellNoteInput" placeholder="Contoh: Workshop ATLM, Sakit demam, Cuti tahunan, dll." class="w-full border border-slate-300 rounded-lg px-2.5 py-2" />
+    </div>
+
+    <div>
+      <label class="block font-semibold mb-1">Override Pos Bagian (Opsional)</label>
+      <select id="cellPosSelect" class="w-full border border-slate-300 rounded-lg px-2.5 py-2">
+        <option value="">-- Otomatis sesuai aturan --</option>
+        <option value="SI">SI — Sampling IGD 1</option>
+        <option value="SI2">SI2 — Sampling IGD 2</option>
+        <option value="SP">SP — Sampling Lab Poli 1</option>
+        <option value="SP2">SP2 — Sampling Lab Poli 2</option>
+        <option value="V">V — Validator</option>
+        <option value="H">H — Hematologi 1</option>
+        <option value="H2">H2 — Hematologi 2</option>
+        <option value="K">K — Kimia 1</option>
+        <option value="K2">K2 — Kimia 2</option>
+        <option value="SR1">SR1 — Serologi 1</option>
+        <option value="SR2">SR2 — Serologi 2</option>
+        <option value="U">U — Urinalisa</option>
+        <option value="PS">PS — Preparasi &amp; Sampling</option>
+        <option value="NT">NT — Non Teknis</option>
+        <option value="LP1">LP1 — Lab Pusat 1</option>
+        <option value="LP2">LP2 — Lab Pusat 2</option>
+        <option value="LP3">LP3 — Lab Pusat 3</option>
+        <option value="CAD">CAD — Cadangan</option>
+      </select>
+    </div>
+
+    <div class="border-t pt-2.5 space-y-2 bg-slate-50 p-2.5 rounded-lg">
+      <div class="font-semibold text-slate-700">Tukar / Ganti Dinas di Tanggal Ini (Opsional)</div>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="swapModeSelect" onchange="updateSwapPreviewHint()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+          <option value="">-- Tanpa Tukar/Ganti --</option>
+          <option value="TUKAR">TUKAR (Saling tukar shift)</option>
+          <option value="GANTI">GANTI (Partner ganti dinas)</option>
+        </select>
+        <select id="swapPartnerSelect" onchange="updateSwapPreviewHint()" class="border border-slate-300 rounded-lg px-2 py-1.5 bg-white"></select>
+      </div>
+      <div id="swapPreviewHint" class="text-[11px] text-slate-600"></div>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2">
+      <button onclick="resetSingleCellAuto()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-medium">Reset ke Aturan</button>
+      <button onclick="saveSingleCellEdit()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan Sel</button>
+    </div>
   </div>
+</div>
 
-  <script>
-    const STORAGE_KEY = 'jadwal_handover_items_v1';
+<!-- MODAL EDIT STAF, ABSEN & RESIGN -->
+<div id="staffModal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-xl max-w-lg w-full p-4 space-y-3 text-xs shadow-xl max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b pb-2">
+      <h3 id="staffModalTitle" class="font-bold text-sm text-slate-900">Profil Staf &amp; Absen</h3>
+      <button onclick="closeModal('staffModal')" class="text-slate-500 hover:text-slate-800 font-bold">✕</button>
+    </div>
 
-    const DEFAULT_ITEMS = [
-      {
-        id: 'seed-1',
-        type: 'Jadwal',
-        title: 'Briefing & Pengecekan Rutin Harian',
-        pic: 'Koordinator Shift',
-        time: '08:30 WIB',
-        notes: 'Cek antrean tugas, status layanan, dan prioritas hari ini.',
-        done: false
-      },
-      {
-        id: 'seed-2',
-        type: 'Handover',
-        title: 'Handover Laporan & Tindak Lanjut Tugas',
-        pic: 'PIC Pagi ke PIC Siang',
-        time: '14:00 WIB',
-        notes: 'Pastikan seluruh catatan kendala dan item berjalan sudah diteruskan.',
-        done: false
-      },
-      {
-        id: 'seed-3',
-        type: 'Jadwal',
-        title: 'Rekap Penutupan & Arsip Harian',
-        pic: 'Admin Data',
-        time: '17:00 WIB',
-        notes: 'Finalisasi rekap jadwal dan handover sebelum tutup hari.',
-        done: false
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div>
+        <label class="block font-semibold mb-1">Nama Lengkap &amp; Gelar</label>
+        <input type="text" id="stName" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+      </div>
+      <div>
+        <label class="block font-semibold mb-1">Nama Singkat (Tampil di Pos)</label>
+        <input type="text" id="stShortName" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+      </div>
+      <div>
+        <label class="block font-semibold mb-1">Kelompok Jadwal</label>
+        <select id="stGroup" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5">
+          <option value="TETAP">TETAP (Sen-Jum Pagi)</option>
+          <option value="NONSHIFT">NONSHIFT (Sen-Sab Pagi)</option>
+          <option value="ROTASI">ROTASI (P-P-S-S-M-M-L-L)</option>
+          <option value="MIKRO_TETAP">MIKRO_TETAP (Mikro Pagi Tetap)</option>
+          <option value="MIKRO_ROTASI">MIKRO_ROTASI (Mikro Rotasi P/S)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block font-semibold mb-1">Offset Siklus (0–7)</label>
+        <input type="number" id="stOffset" min="0" max="14" value="0" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block font-semibold mb-1">Peran Tetap Pos (Tetap berlaku meski nama diedit)</label>
+        <select id="stFixedRole" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5">
+          <option value="">-- Tidak ada peran tetap khusus (Ikut rotasi pos) --</option>
+          <option value="ALWAYS_NT">Selalu Non Teknis (NT — spt Eneng)</option>
+          <option value="NT_AWAL_AKHIR">NT 3 Hari Kerja Awal &amp; 3 Hari Kerja Akhir (spt Mellia/Linda)</option>
+          <option value="MELLIA_FLEX">Fleksibel Kimia / Hematologi + NT Awal/Akhir (Mellia)</option>
+          <option value="RINA_VALIDATOR">Non Teknis 10 HK Awal Sen-Kam, Lalu Validator (Rina)</option>
+          <option value="SITI_VALIDATOR">Pengganti Validator saat Rina NT/Tidak Pagi (Siti)</option>
+          <option value="ALWAYS_KIMIA1">Selalu Kimia 1 Sen-Jum Pagi (Edison)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="border-t pt-2.5 space-y-2">
+      <div class="font-semibold text-slate-800">Tambah Rentang Absen (Cuti, Sakit, Workshop/Dinas Luar, Izin, IB, Lainnya)</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <select id="absTypeSelect" class="border border-slate-300 rounded-lg px-2 py-1.5">
+          <option value="CT">Cuti (CT)</option>
+          <option value="SKT">Sakit (SKT)</option>
+          <option value="DL">Workshop / Dinas Luar (DL)</option>
+          <option value="IZN">Izin (IZN)</option>
+          <option value="IB">Izin Belajar (IB)</option>
+          <option value="DLL">Alasan Lainnya (DLL)</option>
+        </select>
+        <input type="date" id="absStart" class="border border-slate-300 rounded-lg px-2 py-1.5" />
+        <input type="date" id="absEnd" class="border border-slate-300 rounded-lg px-2 py-1.5" />
+        <input type="text" id="absNote" placeholder="Keterangan/alasan" class="border border-slate-300 rounded-lg px-2 py-1.5" />
+      </div>
+      <div id="absRangesList" class="space-y-1"></div>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2 border-t">
+      <button onclick="closeModal('staffModal')" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 font-medium">Batal</button>
+      <button onclick="saveStaffModal()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">Simpan Profil &amp; Absen</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// KONFIGURASI EMAIL ADMIN BAWAAN (BISA DITAMBAH/DIEDIT LANGSUNG DI APLIKASI)
+// ============================================================================
+const DEFAULT_ADMIN_EMAILS = [
+  "labpkdata@gmail.com",
+  "lpatklin@gmail.com",
+  "rimaibunyarida@gmail.com",
+  "rinaks73@gmail.com",
+  "itiezaja@gmail.com",
+  "girictewe@gmail.com",
+  "novayunita88sukabumi@gmail.com",
+  "labpatklinbunut@gmail.com"
+];
+
+function getTodayWIB() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+function normalizeShiftCode(code) {
+  const c = String(code || "").trim().toUpperCase();
+  return c === "#" ? "L" : c;
+}
+
+const ABSENCE_CODES = ["CT", "SKT", "DL", "IZN", "IB", "DLL"];
+const ABSENCE_LABELS = {
+  CT: "Cuti",
+  SKT: "Sakit",
+  DL: "Workshop / Dinas Luar",
+  IZN: "Izin",
+  IB: "Izin Belajar",
+  DLL: "Alasan Lainnya"
+};
+
+let currentUser = { email: "", name: "", role: "viewer" };
+let googleAccessToken = null;
+let driveFileId = null;
+
+const SESSION_STORAGE_KEY = "atlm_web_session_v1";
+
+function saveSession() {
+  try {
+    const payload = {
+      currentUser: currentUser || { email: "", name: "", role: "viewer" },
+      googleAccessToken: googleAccessToken || null,
+      driveFileId: driveFileId || null
+    };
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.currentUser && parsed.currentUser.email) {
+      const em = String(parsed.currentUser.email).toLowerCase().trim();
+      currentUser = {
+        email: em,
+        name: parsed.currentUser.name || em,
+        role: isAdminEmail(em) ? "admin" : "viewer"
+      };
+    }
+    if (parsed && parsed.googleAccessToken) {
+      googleAccessToken = parsed.googleAccessToken;
+    }
+    if (parsed && parsed.driveFileId) {
+      driveFileId = parsed.driveFileId;
+    }
+  } catch (e) {}
+}
+
+function clearSession() {
+  try {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch (e) {}
+}
+
+function getAdminEmailsList() {
+  const saved = Array.isArray(state.adminEmails) ? state.adminEmails : [];
+  const merged = new Set([
+    ...DEFAULT_ADMIN_EMAILS.map(e => e.toLowerCase().trim()),
+    ...saved.map(e => e.toLowerCase().trim())
+  ]);
+  return Array.from(merged).filter(e => e.includes("@"));
+}
+
+function isAdminEmail(email) {
+  if (!email) return false;
+  return getAdminEmailsList().includes(email.toLowerCase().trim());
+}
+
+function applyRolePermissions() {
+  const isAdmin = currentUser.role === "admin";
+  document.querySelectorAll("[data-admin-only='true']").forEach(el => {
+    el.style.display = isAdmin ? "" : "none";
+  });
+  document.querySelectorAll("[data-admin-action='true']").forEach(el => {
+    el.disabled = !isAdmin;
+  });
+  const badge = document.getElementById("userRoleBadge");
+  if (badge) {
+    badge.textContent = currentUser.email
+      ? `${currentUser.email} (${isAdmin ? "ADMIN" : "VIEWER"})`
+      : "Belum login (VIEWER)";
+    badge.className = isAdmin
+      ? "px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200"
+      : "px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-medium border border-slate-200";
+  }
+}
+
+function requireAdmin(fn) {
+  if (currentUser.role !== "admin") {
+    alert("Akses ditolak: fitur ini khusus untuk email Admin terdaftar.");
+    return;
+  }
+  return fn();
+}
+
+function logoutUser() {
+  currentUser = { email: "", name: "", role: "viewer" };
+  googleAccessToken = null;
+  driveFileId = null;
+  clearSession();
+  applyRolePermissions();
+}
+
+async function handleGoogleAccessToken(token) {
+  googleAccessToken = token;
+  try {
+    const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) {
+      if (currentUser && currentUser.email) {
+        currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+        saveSession();
+        applyRolePermissions();
       }
-    ];
+      return;
+    }
+    const info = await res.json();
+    currentUser = {
+      email: (info.email || "").toLowerCase(),
+      name: info.name || info.email || "Pengguna",
+      role: isAdminEmail(info.email) ? "admin" : "viewer"
+    };
+    saveSession();
+    applyRolePermissions();
+    await loadFromGoogleDrive();
+    currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+    saveSession();
+    applyRolePermissions();
+  } catch (e) {
+    console.error(e);
+    if (currentUser && currentUser.email) {
+      currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+      saveSession();
+      applyRolePermissions();
+    }
+  }
+}
 
-    let items = [];
-    let activeFilter = 'ALL';
+function connectGoogleDrive() {
+  const clientId = (document.getElementById("cfgClientId")?.value || localStorage.getItem("atlm_gdrive_client_id") || "").trim();
+  if (!clientId) {
+    alert("Masukkan Google OAuth Client ID terlebih dahulu di tab '4. Admin, Import/Export & Pengaturan'.");
+    switchTab("data");
+    return;
+  }
+  localStorage.setItem("atlm_gdrive_client_id", clientId);
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+  const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  authUrl.searchParams.set("client_id", clientId);
+  authUrl.searchParams.set("redirect_uri", window.location.origin + window.location.pathname);
+  authUrl.searchParams.set("response_type", "token");
+  authUrl.searchParams.set("scope", "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile");
+  window.location.href = authUrl.toString();
+}
+
+async function loadFromGoogleDrive() {
+  if (!googleAccessToken) return;
+  const q = encodeURIComponent("name='db_jadwal_atlm.json' and trashed=false");
+  const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+    headers: { Authorization: `Bearer ${googleAccessToken}` }
+  });
+  const listData = await listRes.json();
+  if (listData.files && listData.files.length > 0) {
+    driveFileId = listData.files[0].id;
+    saveSession();
+    const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?alt=media`, {
+      headers: { Authorization: `Bearer ${googleAccessToken}` }
+    });
+    if (!fileRes.ok) return;
+    const loaded = await fileRes.json();
+    if (loaded && loaded.staff) {
+      state = loaded;
+      if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
+      state.holidays = mergeHolidays(state.holidays);
+      persistLocal();
+      if (currentUser && currentUser.email) {
+        currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
+        saveSession();
+      }
+      renderAll();
+    }
+  }
+}
+
+async function saveToGoogleDrive() {
+  if (!googleAccessToken) {
+    alert("Hubungkan Google Drive terlebih dahulu.");
+    return;
+  }
+  const content = JSON.stringify(state, null, 2);
+  const blob = new Blob([content], { type: "application/json" });
+
+  if (!driveFileId) {
+    const meta = { name: "db_jadwal_atlm.json", mimeType: "application/json" };
+    const form = new FormData();
+    form.append("metadata", new Blob([JSON.stringify(meta)], { type: "application/json" }));
+    form.append("file", blob);
+    const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${googleAccessToken}` },
+      body: form
+    });
+    const created = await res.json();
+    driveFileId = created.id;
+  } else {
+    await fetch(`https://www.googleapis.com/drive/v3/files/${driveFileId}?uploadType=media`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${googleAccessToken}`, "Content-Type": "application/json" },
+      body: content
+    });
+  }
+  alert("Data berhasil disimpan ke Google Drive.");
+}
+
+// ============================================================================
+// DATA STAF PERSIS SESUAI EXCEL (31 STAF UTAMA + 4 TIM MIKROBIOLOGI)
+// ============================================================================
+const INITIAL_STAFF = [
+  { id: "st-1", name: "ENENG NURYANTI,STr.Kes", shortName: "ENENG", group: "TETAP", offset: 0, fixedRole: "ALWAYS_NT", absences: [] },
+  { id: "st-2", name: "LINDA HANDAYANI,STr.Kes", shortName: "LINDA", group: "TETAP", offset: 0, fixedRole: "NT_AWAL_AKHIR", absences: [] },
+  { id: "st-3", name: "RINA KARTIKA SARI, S.Si", shortName: "RINA", group: "TETAP", offset: 0, fixedRole: "RINA_VALIDATOR", absences: [] },
+  { id: "st-4", name: "MELLIA YUSWANTI, S.ST", shortName: "MELLIA", group: "TETAP", offset: 0, fixedRole: "MELLIA_FLEX", absences: [] },
+  { id: "st-5", name: "EDISON SARAGIH, S.ST", shortName: "EDISON", group: "TETAP", offset: 0, fixedRole: "ALWAYS_KIMIA1", absences: [] },
+  { id: "st-6", name: "VENY YUNITIN, Amd. AK", shortName: "VENY", group: "NONSHIFT", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-7", name: "ASEP RISMUNANDAR,Amd.AK", shortName: "ASEP", group: "NONSHIFT", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-8", name: "AGRIYANI,Amd. AK", shortName: "AGRIYANI", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-9", name: "AHMAD DARIANSYA PUTRA,Amd.AK", shortName: "AHMAD", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
+  { id: "st-10", name: "ACHMAD KURNIADI,Amd.AK", shortName: "ACHMAD", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
+  { id: "st-11", name: "ANNAS SETIANSYAH,Amd.AK", shortName: "ANNAS", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
+  { id: "st-12", name: "DERI TAUFIK MUNANDAR,Amd.AK", shortName: "DERI", group: "ROTASI", offset: 4, fixedRole: "", absences: [{ type: "IB", start: "2026-12-01", end: "2027-11-30", note: "Izin Belajar Jumat & Sabtu" }] },
+  { id: "st-13", name: "DINI AYUDI PURNAMI,Amd.AK", shortName: "DINI", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
+  { id: "st-14", name: "ELLENA NUR FITRIANI,Amd.AK", shortName: "ELLENA", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
+  { id: "st-15", name: "HUDRIANI HASANAH,Amd.AK", shortName: "HUDRIANI", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
+  { id: "st-16", name: "MUTIARA BUDIAWATI,S.Si", shortName: "MUTIARA", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-17", name: "NITA CARLINA EFENDI, Amd. AK", shortName: "NITA", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
+  { id: "st-18", name: "NOVA YUNITA HARDIYANTI,Amd.AK", shortName: "NOVA", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
+  { id: "st-19", name: "NOVAN NOVIAN S, STr. Kes", shortName: "NOVAN", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
+  { id: "st-20", name: "RIMA,Amd.AK", shortName: "RIMA", group: "ROTASI", offset: 4, fixedRole: "", absences: [{ type: "IB", start: "2026-12-01", end: "2027-11-30", note: "Izin Belajar Jumat & Sabtu" }] },
+  { id: "st-21", name: "SITI NURHAENI,Amd.AK", shortName: "SITI NURHAENI", group: "ROTASI", offset: 5, fixedRole: "SITI_VALIDATOR", absences: [] },
+  { id: "st-22", name: "ZABAR SONTANI,STr.Kes", shortName: "ZABAR", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
+  { id: "st-23", name: "BELLA SALSABILA, Amd. AK", shortName: "BELLA", group: "NONSHIFT", offset: 0, fixedRole: "", absences: [{ type: "CT", start: "2026-12-01", end: "2026-12-30", note: "Cuti melahirkan" }] },
+  { id: "st-24", name: "IVAN NURJAMAN, Amd. AK", shortName: "IVAN", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-25", name: "ANDITA MIA CAHYA FATIMAH, Amd. AK.", shortName: "ANDITA", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
+  { id: "st-26", name: "FANAITSYA RATU QOBULIA, S. Tr. Kes", shortName: "FANAITSYA", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
+  { id: "st-27", name: "NURI MUTIARA SULAM, S. Tr. Kes", shortName: "NURI", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
+  { id: "st-28", name: "SITI RAHMATUL UMMAH, Amd. Kes", shortName: "SITI RAHMATUL", group: "ROTASI", offset: 4, fixedRole: "", absences: [] },
+  { id: "st-29", name: "RESI HARTINI, Amd. AK.", shortName: "RESI", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
+  { id: "st-30", name: "SOPI SETIAWATI, Amd. AK", shortName: "SOPI", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
+  { id: "st-31", name: "TSANI SUCI SYAHARANI. Amd. AK.", shortName: "TSANI", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
+  { id: "st-m1", name: "WINI WAHYUNI", shortName: "WINI", group: "MIKRO_TETAP", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-m2", name: "NEWAGENTA", shortName: "NEWAGENTA", group: "MIKRO_ROTASI", offset: 0, fixedRole: "", absences: [] },
+  { id: "st-m3", name: "SHINTA", shortName: "SHINTA", group: "MIKRO_ROTASI", offset: 1, fixedRole: "", absences: [] },
+  { id: "st-m4", name: "RINI", shortName: "RINI", group: "MIKRO_ROTASI", offset: 2, fixedRole: "", absences: [] }
+];
+
+const ROTATION_CYCLE = ["P", "P", "S", "S", "M", "M", "L", "L"];
+const POS_LIST_WEEKDAY = ["SI", "SP", "H", "K", "SR1", "SR2", "U", "PS", "NT", "SI2", "SP2", "K2", "H2"];
+const POS_LIST_SAT = ["SI", "H", "K", "SR1", "SR2", "U", "SI2"];
+const POS_LIST_SUN = ["SI", "LP1", "LP2", "LP3", "SI2"];
+
+const DEFAULT_HOLIDAYS = [
+  "2026-01-01", "2026-01-16", "2026-02-16", "2026-02-17", "2026-03-18", "2026-03-19",
+  "2026-03-20", "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-04-03",
+  "2026-04-05", "2026-05-01", "2026-05-14", "2026-05-15", "2026-05-27", "2026-05-28",
+  "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25", "2026-12-24", "2026-12-25",
+  "2027-01-01", "2027-01-05", "2027-02-06", "2027-02-07", "2027-03-09", "2027-03-10",
+  "2027-03-11", "2027-03-12", "2027-03-26", "2027-03-28", "2027-05-01", "2027-05-06",
+  "2027-05-17", "2027-05-18", "2027-05-20", "2027-06-01", "2027-06-06", "2027-08-14",
+  "2027-08-17", "2027-12-24", "2027-12-25"
+];
+
+let state = {
+  month: "2026-12",
+  viewMode: "shift",
+  adminEmails: [...DEFAULT_ADMIN_EMAILS],
+  quota: { minPagiWeekday: 12, minPagiSat: 7, minOther: 5 },
+  holidays: [...DEFAULT_HOLIDAYS],
+  staff: JSON.parse(JSON.stringify(INITIAL_STAFF)),
+  resigned: [],
+  overrides: {},
+  handovers: [],
+  scheduleNotes: []
+};
+
+const DAY_NAMES_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const EPOCH_MS = Date.UTC(2026, 10, 1);
+
+function pad2(n) { return String(n).padStart(2, "0"); }
+function dateStr(y, m1, d) { return `${y}-${pad2(m1)}-${pad2(d)}`; }
+function parseDateUTC(ds) {
+  const [y, m, d] = ds.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+function daysInMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+function mergeHolidays(existing) {
+  const list = Array.isArray(existing) ? existing : [];
+  return Array.from(new Set([...DEFAULT_HOLIDAYS, ...list])).sort();
+}
+
+function isHoliday(ds) {
+  return Array.isArray(state.holidays) && state.holidays.includes(ds);
+}
+
+function getAllDaysOfMonth(ym) {
+  const total = daysInMonth(ym);
+  const [y, m] = ym.split("-").map(Number);
+  const arr = [];
+  for (let d = 1; d <= total; d++) {
+    const ds = dateStr(y, m, d);
+    const dt = parseDateUTC(ds);
+    const dow = dt.getUTCDay();
+    const holiday = isHoliday(ds);
+    arr.push({
+      day: d,
+      date: ds,
+      dow,
+      dayName: DAY_NAMES_ID[dow],
+      isHoliday: holiday,
+      isSundayOrHoliday: dow === 0 || holiday,
+      isSaturday: dow === 6 && !holiday,
+      isWeekdayWork: dow >= 1 && dow <= 5 && !holiday
+    });
+  }
+  return arr;
+}
+
+function countSundayAndHolidaysInMonth(ym) {
+  const days = getAllDaysOfMonth(ym);
+  const sundays = days.filter(d => d.dow === 0).length;
+  const redDates = days.filter(d => d.dow !== 0 && d.isHoliday).length;
+  return { sundays, redDates, total: sundays + redDates };
+}
+
+function isHolidayBridgeWeekday(ym, dayIndex, days) {
+  const dObj = days[dayIndex];
+  if (!dObj || dObj.dow === 0 || dObj.dow === 6 || dObj.isHoliday) return false;
+  const prev = dayIndex > 0 ? days[dayIndex - 1] : null;
+  const next = dayIndex + 1 < days.length ? days[dayIndex + 1] : null;
+  const prevIsRed = prev ? prev.isSundayOrHoliday : false;
+  const nextIsRed = next ? next.isSundayOrHoliday : false;
+  return prevIsRed || nextIsRed;
+}
+
+function getBridgePriorityStaffIds(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  const monthIdx = (y * 12) + m;
+  const rotStaff = state.staff.filter(s => s.group === "ROTASI");
+  const set = new Set();
+  if (rotStaff.length > 0) {
+    const half = Math.ceil(rotStaff.length / 2);
+    const start = (monthIdx * 5) % rotStaff.length;
+    for (let k = 0; k < half; k++) {
+      set.add(rotStaff[(start + k) % rotStaff.length].id);
+    }
+  }
+  return set;
+}
+
+function getPreviousMonthYM(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  if (m === 1) return `${y - 1}-12`;
+  return `${y}-${pad2(m - 1)}`;
+}
+
+function getSavedMonthLeaveCarryover(staffId, ym) {
+  let prevYm = getPreviousMonthYM(ym);
+  let carry = 0;
+  for (let step = 0; step < 3; step++) {
+    if (prevYm < "2026-12") break;
+    const prevQuota = countSundayAndHolidaysInMonth(prevYm).total;
+    const prevDays = getAllDaysOfMonth(prevYm);
+    let actualL = 0;
+    prevDays.forEach(d => {
+      const c = getRawShiftCode(state.staff.find(x => x.id === staffId) || { id: staffId, group: "ROTASI", offset: 0, absences: [] }, d.date, prevDays);
+      if (c === "L") actualL++;
+    });
+    const deficit = prevQuota - actualL;
+    if (deficit > 0) carry += deficit;
+    else break;
+    prevYm = getPreviousMonthYM(prevYm);
+  }
+  return carry;
+}
+
+function getDailyQuotaForDay(dObj) {
+  if (dObj.isSundayOrHoliday) {
+    return { P: state.quota.minOther, S: state.quota.minOther, M: state.quota.minOther };
+  }
+  if (dObj.isSaturday) {
+    return { P: state.quota.minPagiSat, S: state.quota.minOther, M: state.quota.minOther };
+  }
+  return { P: state.quota.minPagiWeekday, S: state.quota.minOther, M: state.quota.minOther };
+}
+
+function getStaffAbsenceOnDate(staff, ds) {
+  if (!staff.absences || !staff.absences.length) return null;
+  const dow = parseDateUTC(ds).getUTCDay();
+  for (const ab of staff.absences) {
+    if (ds >= ab.start && ds <= ab.end) {
+      if (ab.type === "IB" && !(dow === 5 || dow === 6)) continue;
+      return ab;
+    }
+  }
+  return null;
+}
+
+function getBaseShiftCode(staff, ds, monthDays) {
+  const ab = getStaffAbsenceOnDate(staff, ds);
+  if (ab) return { code: ab.type, note: ab.note || ABSENCE_LABELS[ab.type] || "" };
+
+  const dt = parseDateUTC(ds);
+  const dow = dt.getUTCDay();
+  const hol = isHoliday(ds);
+
+  if (staff.group === "TETAP") {
+    if (dow === 0 || dow === 6 || hol) return { code: "L", note: "" };
+    return { code: "P", note: "" };
+  }
+
+  if (staff.group === "NONSHIFT") {
+    if (dow === 0 || hol) return { code: "L", note: "" };
+    return { code: "P", note: "" };
+  }
+
+  if (staff.group === "MIKRO_TETAP") {
+    if (dow === 0 || hol) return { code: "L", note: "" };
+    return { code: "P", note: "" };
+  }
+
+  if (staff.group === "MIKRO_ROTASI") {
+    const diffDays = Math.floor((dt.getTime() - EPOCH_MS) / 86400000);
+    const mikroCycle = ["P", "P", "S", "S", "P", "L"];
+    const idx = (((diffDays + (Number(staff.offset) || 0)) % mikroCycle.length) + mikroCycle.length) % mikroCycle.length;
+    if (dow === 0 || hol) return { code: "L", note: "" };
+    return { code: mikroCycle[idx], note: "" };
+  }
+
+  const diffDays = Math.floor((dt.getTime() - EPOCH_MS) / 86400000);
+  const idx = (((diffDays + (Number(staff.offset) || 0)) % ROTATION_CYCLE.length) + ROTATION_CYCLE.length) % ROTATION_CYCLE.length;
+  return { code: ROTATION_CYCLE[idx], note: "" };
+}
+
+function getRawShiftCode(staff, ds, monthDays) {
+  const ov = state.overrides?.[ds]?.[staff.id];
+  if (ov && ov.code) return normalizeShiftCode(ov.code);
+  return normalizeShiftCode(getBaseShiftCode(staff, ds, monthDays).code);
+}
+
+function getEffectiveShift(staff, ds, monthDays) {
+  const ov = state.overrides?.[ds]?.[staff.id];
+  if (ov && ov.code) {
+    return { code: normalizeShiftCode(ov.code), note: ov.note || "", posOverride: ov.pos || "", isManual: true };
+  }
+  const base = getBaseShiftCode(staff, ds, monthDays);
+  const code = normalizeShiftCode(base.code);
+
+  if (staff.group === "ROTASI" && code === "L") {
+    const dt = parseDateUTC(ds);
+    const prevDt = new Date(dt.getTime() - 86400000);
+    const prevDs = prevDt.toISOString().slice(0, 10);
+    const prevCode = getRawShiftCode(staff, prevDs, monthDays);
+    if (prevCode === "M") {
+      return { code: "L", note: base.note || "Libur wajib setelah Malam", posOverride: "", isManual: false };
     }
 
-    function loadItems() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          items = [...DEFAULT_ITEMS];
-          saveItems();
-          return;
+    const ym = ds.slice(0, 7);
+    const targetLeave = countSundayAndHolidaysInMonth(ym).total + getSavedMonthLeaveCarryover(staff.id, ym);
+    const allM = getAllDaysOfMonth(ym);
+    const currentDay = Number(ds.slice(8, 10));
+
+    let leaveCountBefore = 0;
+    for (let d = 1; d < currentDay; d++) {
+      const dStr = `${ym}-${pad2(d)}`;
+      const c = getRawShiftCode(staff, dStr, allM);
+      if (c === "L") leaveCountBefore++;
+    }
+
+    const dObj = monthDays.find(x => x.date === ds);
+    const dayIdx = monthDays.findIndex(x => x.date === ds);
+    const isBridge = dayIdx >= 0 ? isHolidayBridgeWeekday(ym, dayIdx, monthDays) : false;
+    const bridgeStaffSet = getBridgePriorityStaffIds(ym);
+    const getsBridgePrefer = isBridge && bridgeStaffSet.has(staff.id);
+    const isRedDay = dObj ? dObj.isSundayOrHoliday : false;
+
+    const mainStaff = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+    const quota = dObj ? getDailyQuotaForDay(dObj) : { P: 12, S: 5, M: 5 };
+    let countP = 0, countS = 0, countM = 0;
+    mainStaff.forEach(s => {
+      if (s.id === staff.id) return;
+      const c = getRawShiftCode(s, ds, monthDays);
+      if (c === "P") countP++;
+      else if (c === "S") countS++;
+      else if (c === "M") countM++;
+    });
+
+    if (leaveCountBefore >= targetLeave) {
+      if (countP < quota.P) return { code: "P", note: "Jatah L terpenuhi, masuk Pagi", posOverride: "", isManual: false };
+      if (countS < quota.S) return { code: "S", note: "Jatah L terpenuhi, masuk Siang", posOverride: "", isManual: false };
+      return { code: "P", note: "Jatah L terpenuhi", posOverride: "", isManual: false };
+    }
+
+    if (countP < quota.P || countS < quota.S || countM < quota.M) {
+      if (isRedDay || getsBridgePrefer) {
+        if (countP < quota.P) return { code: "P", note: "Jaga kuota hari merah/kejepit", posOverride: "", isManual: false };
+        if (countS < quota.S) return { code: "S", note: "Jaga kuota hari merah/kejepit", posOverride: "", isManual: false };
+        if (countM < quota.M) return { code: "M", note: "Jaga kuota hari merah/kejepit", posOverride: "", isManual: false };
+      } else {
+        if (countP < quota.P) return { code: "P", note: "Jaga kuota minimal Pagi", posOverride: "", isManual: false };
+        if (countS < quota.S) return { code: "S", note: "Jaga kuota minimal Siang", posOverride: "", isManual: false };
+        if (countM < quota.M) return { code: "M", note: "Jaga kuota minimal Malam", posOverride: "", isManual: false };
+      }
+    }
+  }
+
+  return { code, note: base.note, posOverride: "", isManual: false };
+}
+
+function getWorkingDaysOfMonth(monthDays) {
+  return monthDays.filter(d => d.dow >= 1 && d.dow <= 5 && !d.isHoliday);
+}
+
+function computePositionsForDate(ds, monthDays) {
+  const dObj = monthDays.find(x => x.date === ds);
+  const workingDays = getWorkingDaysOfMonth(monthDays);
+  const wdIndex = workingDays.findIndex(x => x.date === ds);
+  const totalWd = workingDays.length;
+
+  const isFirst3Wd = wdIndex >= 0 && wdIndex < 3;
+  const isLast3Wd = wdIndex >= 0 && wdIndex >= totalWd - 3;
+  const isFirst10Wd = wdIndex >= 0 && wdIndex < 10;
+
+  const mainStaff = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+  const result = {};
+
+  ["P", "S", "M"].forEach(shiftCode => {
+    const active = [];
+    mainStaff.forEach(s => {
+      const eff = getEffectiveShift(s, ds, monthDays);
+      if (eff.code === shiftCode) {
+        active.push({ staff: s, eff });
+      }
+    });
+
+    const assignedPos = {};
+    const usedPos = new Set();
+
+    active.forEach(item => {
+      if (item.eff.posOverride) {
+        assignedPos[item.staff.id] = item.eff.posOverride;
+        usedPos.add(item.eff.posOverride);
+      }
+    });
+
+    if (shiftCode === "P" && dObj && dObj.isWeekdayWork) {
+      const findByRole = role => active.find(a => !assignedPos[a.staff.id] && a.staff.fixedRole === role);
+
+      const eneng = findByRole("ALWAYS_NT");
+      if (eneng) { assignedPos[eneng.staff.id] = "NT"; usedPos.add("NT"); }
+
+      const linda = findByRole("NT_AWAL_AKHIR");
+      if (linda && (isFirst3Wd || isLast3Wd)) {
+        assignedPos[linda.staff.id] = "NT2";
+      }
+
+      const mellia = findByRole("MELLIA_FLEX");
+      if (mellia && (isFirst3Wd || isLast3Wd)) {
+        assignedPos[mellia.staff.id] = "NT3";
+      }
+
+      const rina = findByRole("RINA_VALIDATOR");
+      const siti = findByRole("SITI_VALIDATOR");
+      const isRinaNT = rina && isFirst10Wd && dObj.dow >= 1 && dObj.dow <= 4;
+
+      if (isRinaNT) {
+        assignedPos[rina.staff.id] = "NT4";
+        if (siti) { assignedPos[siti.staff.id] = "V"; usedPos.add("V"); }
+      } else if (rina) {
+        assignedPos[rina.staff.id] = "V";
+        usedPos.add("V");
+      } else if (siti) {
+        assignedPos[siti.staff.id] = "V";
+        usedPos.add("V");
+      }
+
+      const edison = findByRole("ALWAYS_KIMIA1");
+      if (edison) { assignedPos[edison.staff.id] = "K"; usedPos.add("K"); }
+    }
+
+    let posPool = [];
+    if (shiftCode === "P") {
+      if (dObj && dObj.isSundayOrHoliday) posPool = [...POS_LIST_SUN];
+      else if (dObj && dObj.isSaturday) posPool = [...POS_LIST_SAT];
+      else posPool = [...POS_LIST_WEEKDAY];
+    } else {
+      posPool = ["SI", "LP1", "LP2", "LP3", "SI2", "LP4", "CAD"];
+    }
+
+    const availablePool = posPool.filter(p => !usedPos.has(p));
+    const unassigned = active.filter(a => !assignedPos[a.staff.id]);
+    const daySeed = Number(ds.slice(8, 10)) + (shiftCode === "S" ? 3 : shiftCode === "M" ? 7 : 0);
+
+    unassigned.forEach((item, idx) => {
+      if (idx < availablePool.length) {
+        const rotatedIdx = (idx + daySeed) % availablePool.length;
+        let chosen = availablePool[rotatedIdx];
+        if (usedPos.has(chosen)) {
+          chosen = availablePool.find(p => !usedPos.has(p)) || "CAD";
         }
-        const parsed = JSON.parse(raw);
-        items = Array.isArray(parsed) ? parsed : [...DEFAULT_ITEMS];
-      } catch (err) {
-        items = [...DEFAULT_ITEMS];
+        assignedPos[item.staff.id] = chosen;
+        usedPos.add(chosen);
+      } else {
+        assignedPos[item.staff.id] = "CAD";
       }
-    }
+    });
 
-    function saveItems() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-      } catch (err) {
-        // Abaikan jika penyimpanan browser dibatasi
-      }
-    }
+    Object.entries(assignedPos).forEach(([sid, pos]) => {
+      result[sid] = pos;
+    });
+  });
 
-    function updateStats() {
-      document.getElementById('statTotal').textContent = String(items.length);
-      document.getElementById('statJadwal').textContent = String(
-        items.filter((item) => item.type === 'Jadwal').length
-      );
-      document.getElementById('statHandover').textContent = String(
-        items.filter((item) => item.type === 'Handover').length
-      );
-    }
+  return result;
+}
 
-    function updateFilterButtons() {
-      document.querySelectorAll('.filter-btn').forEach((btn) => {
-        const isSelected = btn.dataset.filter === activeFilter;
-        btn.className = isSelected
-          ? 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white cursor-pointer'
-          : 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
-      });
-    }
+const initialWIB = getTodayWIB();
+let homeSelectedDate = initialWIB;
+let homeSelectedMonth = initialWIB.slice(0, 7);
+let homeNoteFilter = "all";
+let editingCell = null;
+let editingStaffId = null;
+let editingHandoverId = null;
 
-    function renderItems() {
-      updateStats();
-      updateFilterButtons();
+function persistLocal() {
+  try {
+    localStorage.setItem("atlm_app_state_v2", JSON.stringify(state));
+  } catch (e) {}
+}
 
-      const container = document.getElementById('itemList');
-      const filtered =
-        activeFilter === 'ALL' ? items : items.filter((item) => item.type === activeFilter);
-
-      if (filtered.length === 0) {
-        container.innerHTML =
-          '<div class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Belum ada data untuk filter ini. Tambahkan item baru di formulir sebelah kiri.</div>';
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem("atlm_app_state_v2");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.staff)) {
+        state = { ...state, ...parsed };
+        state.holidays = mergeHolidays(state.holidays);
+        if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
+        if (!Array.isArray(state.scheduleNotes)) state.scheduleNotes = [];
         return;
       }
+    }
+  } catch (e) {}
+  state.scheduleNotes = [];
+}
 
-      container.innerHTML = filtered
-        .map((item) => {
-          const badgeClass =
-            item.type === 'Handover'
-              ? 'bg-emerald-100 text-emerald-700'
-              : 'bg-blue-100 text-blue-700';
-          const titleClass = item.done ? 'line-through text-slate-400' : 'text-slate-900';
+function switchTab(tabName) {
+  ["home", "jadwal", "staf", "handover", "data", "stafview"].forEach(t => {
+    const panel = document.getElementById(`panel-${t}`);
+    const btn = document.getElementById(`tab-${t}`);
+    if (panel) panel.classList.toggle("hidden", t !== tabName);
+    if (btn) {
+      btn.className = t === tabName
+        ? "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-rose-300 text-white bg-[#7f1d1d]"
+        : "tab-btn px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-[#e2e8d8] hover:text-white hover:bg-[#465734]";
+    }
+  });
+  if (tabName === "home") renderHomeTab();
+  if (tabName === "jadwal") renderMatrix();
+  if (tabName === "staf") renderStaffTable();
+  if (tabName === "handover") { autoFillHandoverStaff(); renderHandoverRekap(); }
+  if (tabName === "data") renderAdminSettings();
+  if (tabName === "stafview") { populateStaffViewDropdown(); renderStaffPersonalView(); }
+}
 
-          return `
-            <article class="rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition bg-white">
-              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
-                      ${escapeHtml(item.type)}
-                    </span>
-                    <span class="text-xs font-medium text-slate-500">${escapeHtml(item.time)}</span>
-                    <span class="text-xs text-slate-400">•</span>
-                    <span class="text-xs font-medium text-slate-600">${escapeHtml(item.pic)}</span>
-                  </div>
-                  <h3 class="text-sm font-semibold ${titleClass}">${escapeHtml(item.title)}</h3>
-                  ${
-                    item.notes
-                      ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.notes)}</p>`
-                      : ''
-                  }
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    data-action="toggle"
-                    data-id="${escapeHtml(item.id)}"
-                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    ${item.done ? 'Buka Kembali' : 'Selesai'}
-                  </button>
-                  <button
-                    type="button"
-                    data-action="delete"
-                    data-id="${escapeHtml(item.id)}"
-                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </div>
-            </article>
-          `;
-        })
-        .join('');
+function formatDateLongID(ds) {
+  const dt = parseDateUTC(ds);
+  const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const fullDays = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  return `${fullDays[dt.getUTCDay()]}, ${dt.getUTCDate()} ${months[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
+}
+
+function startHomeClock() {
+  const tick = () => {
+    const now = new Date();
+    const clockEl = document.getElementById("homeLiveClock");
+    const dateEl = document.getElementById("homeLiveDate");
+    if (clockEl) {
+      clockEl.textContent = now.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    if (dateEl) {
+      dateEl.textContent = now.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    }
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+function selectHomeToday() {
+  const todayStr = getTodayWIB();
+  homeSelectedDate = todayStr;
+  homeSelectedMonth = todayStr.slice(0, 7);
+  renderHomeTab();
+}
+
+function stepHomeMonth(delta) {
+  const [y, m] = homeSelectedMonth.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+  homeSelectedMonth = `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`;
+  if (!homeSelectedDate.startsWith(homeSelectedMonth)) {
+    homeSelectedDate = `${homeSelectedMonth}-01`;
+  }
+  renderHomeTab();
+}
+
+function changeHomeMonth(val) {
+  if (!val) return;
+  homeSelectedMonth = val;
+  if (!homeSelectedDate.startsWith(val)) {
+    homeSelectedDate = `${val}-01`;
+  }
+  renderHomeTab();
+}
+
+function selectHomeDate(ds) {
+  homeSelectedDate = ds;
+  homeSelectedMonth = ds.slice(0, 7);
+  const ns = document.getElementById("homeNoteStart");
+  const ne = document.getElementById("homeNoteEnd");
+  if (ns) ns.value = ds;
+  if (ne) ne.value = ds;
+  renderHomeTab();
+}
+
+function openScheduleForSelectedHomeDate() {
+  state.month = homeSelectedDate.slice(0, 7);
+  const inp = document.getElementById("inputMonth");
+  if (inp) inp.value = state.month;
+  switchTab("jadwal");
+}
+
+function renderHomeTab() {
+  const monthInp = document.getElementById("homeMonthPicker");
+  if (monthInp) monthInp.value = homeSelectedMonth;
+
+  const badge = document.getElementById("homeSelectedDateBadge");
+  if (badge) badge.textContent = formatDateLongID(homeSelectedDate);
+
+  const noteStaffSel = document.getElementById("homeNoteStaffSelect");
+  if (noteStaffSel && noteStaffSel.options.length !== state.staff.length) {
+    noteStaffSel.innerHTML = state.staff.map(s => `<option value="${s.id}">${s.shortName} — ${s.name}</option>`).join("");
+  }
+
+  const ns = document.getElementById("homeNoteStart");
+  const ne = document.getElementById("homeNoteEnd");
+  if (ns && !ns.value) ns.value = homeSelectedDate;
+  if (ne && !ne.value) ne.value = homeSelectedDate;
+
+  renderHomeCalendar();
+  renderHomeNotes();
+  renderHomeDailyRoster();
+}
+
+function renderHomeCalendar() {
+  const grid = document.getElementById("homeCalendarGrid");
+  if (!grid) return;
+
+  const [y, m] = homeSelectedMonth.split("-").map(Number);
+  const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const totalDays = daysInMonth(homeSelectedMonth);
+  const todayStr = getTodayWIB();
+  const notes = Array.isArray(state.scheduleNotes) ? state.scheduleNotes : [];
+
+  let html = "";
+  for (let i = 0; i < firstDow; i++) {
+    html += `<div class="p-2 rounded-lg bg-[#f4f6f0]/60"></div>`;
+  }
+
+  for (let d = 1; d <= totalDays; d++) {
+    const ds = dateStr(y, m, d);
+    const dt = parseDateUTC(ds);
+    const dow = dt.getUTCDay();
+    const isRed = dow === 0 || isHoliday(ds);
+    const isSelected = ds === homeSelectedDate;
+    const isToday = ds === todayStr;
+
+    const dayNotes = notes.filter(n => ds >= n.start && ds <= n.end);
+    const hasPending = dayNotes.some(n => !n.applied);
+
+    let cls = "cal-day-btn relative p-2 rounded-xl border text-left min-h-[54px] flex flex-col justify-between ";
+    if (isSelected) {
+      cls += "bg-[#7f1d1d] text-white border-[#7f1d1d] shadow-sm";
+    } else if (isRed) {
+      cls += "bg-rose-50/90 text-[#7f1d1d] border-rose-200 hover:bg-rose-100/70";
+    } else {
+      cls += "bg-[#fafbf8] text-[#2f3a22] border-[#dce3d2] hover:bg-[#eef2e6]";
     }
 
-    document.getElementById('itemForm').addEventListener('submit', (e) => {
-      e.preventDefault();
+    html += `
+      <button type="button" onclick="selectHomeDate('${ds}')" class="${cls}">
+        <div class="flex items-center justify-between w-full">
+          <span class="font-bold text-xs">${d}</span>
+          ${isToday ? `<span class="text-[9px] px-1.5 py-0.2 rounded-full ${isSelected ? "bg-white text-[#7f1d1d]" : "bg-[#4d5d3b] text-white"} font-bold">Hari ini</span>` : ""}
+        </div>
+        <div class="flex items-center gap-1 mt-1">
+          ${dayNotes.length > 0 ? `<span class="w-2 h-2 rounded-full ${hasPending ? "bg-amber-500" : "bg-[#4d5d3b]"}" title="${dayNotes.length} catatan pesanan"></span>` : ""}
+          ${dayNotes.length > 0 ? `<span class="text-[10px] font-semibold ${isSelected ? "text-rose-100" : "text-[#4d5d3b]"}">${dayNotes.length} note</span>` : ""}
+        </div>
+      </button>
+    `;
+  }
+  grid.innerHTML = html;
+}
 
-      const type = document.getElementById('itemType').value;
-      const title = document.getElementById('itemTitle').value.trim();
-      const pic = document.getElementById('itemPic').value.trim();
-      const time = document.getElementById('itemTime').value.trim();
-      const notes = document.getElementById('itemNotes').value.trim();
+function setHomeNoteFilter(f) {
+  homeNoteFilter = f;
+  ["all", "pending", "applied"].forEach(k => {
+    const b = document.getElementById(`noteFilter-${k}`);
+    if (b) {
+      b.className = k === f
+        ? "px-2.5 py-1 font-semibold bg-[#4d5d3b] text-white"
+        : "px-2.5 py-1 font-semibold bg-white text-[#2f3a22]";
+    }
+  });
+  renderHomeNotes();
+}
 
-      if (!title || !pic || !time) return;
+function addHomeScheduleNote(e) {
+  e.preventDefault();
+  const staffId = document.getElementById("homeNoteStaffSelect").value;
+  const type = document.getElementById("homeNoteTypeSelect").value;
+  const start = document.getElementById("homeNoteStart").value;
+  const end = document.getElementById("homeNoteEnd").value || start;
+  const note = document.getElementById("homeNoteText").value.trim();
 
-      items.unshift({
-        id: 'item-' + Date.now(),
-        type,
-        title,
-        pic,
-        time,
-        notes,
-        done: false
-      });
+  if (!staffId || !start) return;
+  if (!Array.isArray(state.scheduleNotes)) state.scheduleNotes = [];
 
-      saveItems();
-      renderItems();
-      e.target.reset();
-    });
+  state.scheduleNotes.unshift({
+    id: "note-" + Date.now(),
+    staffId,
+    type,
+    start: start <= end ? start : end,
+    end: start <= end ? end : start,
+    note: note || `Pesanan ${type}`,
+    applied: false,
+    createdAt: new Date().toISOString()
+  });
 
-    document.getElementById('itemList').addEventListener('click', (e) => {
-      const btn = e.target.closest('button[data-action]');
-      if (!btn) return;
+  document.getElementById("homeNoteText").value = "";
+  persistLocal();
+  renderHomeTab();
+}
 
-      const { action, id } = btn.dataset;
-      if (action === 'toggle') {
-        items = items.map((item) =>
-          item.id === id ? { ...item, done: !item.done } : item
-        );
-      } else if (action === 'delete') {
-        items = items.filter((item) => item.id !== id);
+function applyScheduleNoteToMatrix(noteId) {
+  requireAdmin(() => {
+    const n = (state.scheduleNotes || []).find(x => x.id === noteId);
+    if (!n) return;
+    if (!state.overrides) state.overrides = {};
+
+    let cur = parseDateUTC(n.start);
+    const endDt = parseDateUTC(n.end);
+    while (cur.getTime() <= endDt.getTime()) {
+      const ds = cur.toISOString().slice(0, 10);
+      if (!state.overrides[ds]) state.overrides[ds] = {};
+      if (n.type !== "TUKAR") {
+        state.overrides[ds][n.staffId] = { code: n.type, note: n.note, pos: "" };
       }
+      cur = new Date(cur.getTime() + 86400000);
+    }
+    n.applied = true;
+    persistLocal();
+    renderAll();
+    alert("Catatan pesanan berhasil diterapkan ke matriks jadwal!");
+  });
+}
 
-      saveItems();
-      renderItems();
+function deleteScheduleNote(noteId) {
+  state.scheduleNotes = (state.scheduleNotes || []).filter(x => x.id !== noteId);
+  persistLocal();
+  renderHomeTab();
+}
+
+function renderHomeNotes() {
+  const listEl = document.getElementById("homeNotesList");
+  const badgeEl = document.getElementById("homePendingNotesBadge");
+  const hintEl = document.getElementById("homeNoteDateHint");
+  if (!listEl) return;
+
+  const allNotes = Array.isArray(state.scheduleNotes) ? state.scheduleNotes : [];
+  const pendingCount = allNotes.filter(n => !n.applied).length;
+  if (badgeEl) badgeEl.textContent = `${pendingCount} belum terpasang`;
+  if (hintEl) hintEl.textContent = `Tanggal fokus: ${homeSelectedDate}`;
+
+  let filtered = allNotes;
+  if (homeNoteFilter === "pending") filtered = allNotes.filter(n => !n.applied);
+  if (homeNoteFilter === "applied") filtered = allNotes.filter(n => n.applied);
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="p-3 rounded-xl bg-[#f7f9f4] border border-dashed border-[#c9d3bc] text-center text-[#566447]">Belum ada catatan pesanan cuti/libur pada filter ini.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(n => {
+    const st = state.staff.find(s => s.id === n.staffId);
+    const sName = st ? `${st.shortName} (${st.name})` : n.staffId;
+    const isCoveringSelected = homeSelectedDate >= n.start && homeSelectedDate <= n.end;
+    return `
+      <div class="p-2.5 rounded-xl border ${isCoveringSelected ? "border-[#7f1d1d] bg-rose-50/60" : "border-[#dce3d2] bg-white"} flex flex-col gap-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="font-bold text-[#2f3a22]">${sName}</span>
+            <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#fef2f2] text-[#7f1d1d] border border-[#fecaca]">${n.type}</span>
+            ${n.applied
+              ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">Sudah Masuk Jadwal</span>`
+              : `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Belum Masuk Jadwal</span>`}
+          </div>
+          <button type="button" onclick="deleteScheduleNote('${n.id}')" class="text-slate-400 hover:text-[#7f1d1d] font-bold px-1" title="Hapus catatan">✕</button>
+        </div>
+        <div class="text-[11px] text-[#4d5d3b] font-medium">Tanggal: ${n.start}${n.end !== n.start ? ` s/d ${n.end}` : ""}</div>
+        <div class="text-[11px] text-slate-700">${n.note}</div>
+        ${!n.applied ? `
+          <div class="flex justify-end pt-1">
+            <button type="button" onclick="applyScheduleNoteToMatrix('${n.id}')" class="px-2.5 py-1 rounded-lg btn-olive text-[11px] font-semibold">
+              Terapkan ke Matriks Jadwal
+            </button>
+          </div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function renderHomeDailyRoster() {
+  const headingEl = document.getElementById("homeRosterHeading");
+  const summaryEl = document.getElementById("homeShiftSummaryCards");
+  const containerEl = document.getElementById("homeDailyRosterContainer");
+  const quickStatsEl = document.getElementById("homeQuickStats");
+  if (!containerEl || !summaryEl) return;
+
+  const ym = homeSelectedDate.slice(0, 7);
+  const monthDays = getAllDaysOfMonth(ym);
+  const posMap = computePositionsForDate(homeSelectedDate, monthDays);
+  const query = (document.getElementById("homeRosterSearch")?.value || "").trim().toLowerCase();
+
+  if (headingEl) {
+    headingEl.textContent = `Rekap Petugas Dinas — ${formatDateLongID(homeSelectedDate)}`;
+  }
+
+  const buckets = { P: [], S: [], M: [], L: [], ABS: [] };
+  state.staff.forEach(s => {
+    const eff = getEffectiveShift(s, homeSelectedDate, monthDays);
+    const pos = s.group.startsWith("MIKRO")
+      ? (eff.code === "P" || eff.code === "S" ? "MIKRO" : "-")
+      : (posMap[s.id] || eff.posOverride || "-");
+
+    const item = { staff: s, code: eff.code, note: eff.note, pos };
+    if (eff.code === "P") buckets.P.push(item);
+    else if (eff.code === "S") buckets.S.push(item);
+    else if (eff.code === "M") buckets.M.push(item);
+    else if (eff.code === "L") buckets.L.push(item);
+    else buckets.ABS.push(item);
+  });
+
+  const totalDinas = buckets.P.length + buckets.S.length + buckets.M.length;
+  if (quickStatsEl) {
+    quickStatsEl.innerHTML = `
+      <div class="bg-black/20 rounded-xl p-2">
+        <div class="text-[10px] text-[#e2e8d8]">Total Dinas</div>
+        <div class="text-base font-extrabold text-white">${totalDinas} Staf</div>
+      </div>
+      <div class="bg-black/20 rounded-xl p-2">
+        <div class="text-[10px] text-[#e2e8d8]">P / S / M</div>
+        <div class="text-sm font-extrabold text-white">${buckets.P.length} / ${buckets.S.length} / ${buckets.M.length}</div>
+      </div>
+      <div class="bg-black/20 rounded-xl p-2">
+        <div class="text-[10px] text-[#e2e8d8]">Libur &amp; Absen</div>
+        <div class="text-sm font-extrabold text-rose-200">${buckets.L.length} L • ${buckets.ABS.length} Abs</div>
+      </div>
+    `;
+  }
+
+  summaryEl.innerHTML = `
+    <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
+      <div class="text-[11px] font-semibold text-sky-800">Shift Pagi (P)</div>
+      <div class="text-lg font-extrabold text-sky-950">${buckets.P.length} <span class="text-[11px] font-medium">petugas</span></div>
+    </div>
+    <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+      <div class="text-[11px] font-semibold text-amber-800">Shift Siang (S)</div>
+      <div class="text-lg font-extrabold text-amber-950">${buckets.S.length} <span class="text-[11px] font-medium">petugas</span></div>
+    </div>
+    <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
+      <div class="text-[11px] font-semibold text-indigo-800">Shift Malam (M)</div>
+      <div class="text-lg font-extrabold text-indigo-950">${buckets.M.length} <span class="text-[11px] font-medium">petugas</span></div>
+    </div>
+    <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+      <div class="text-[11px] font-semibold text-[#7f1d1d]">Libur (L) &amp; Absen</div>
+      <div class="text-lg font-extrabold text-[#7f1d1d]">${buckets.L.length} L <span class="text-xs font-semibold">/ ${buckets.ABS.length} Abs</span></div>
+    </div>
+  `;
+
+  const sections = [
+    { key: "P", title: "Shift Pagi (P)", badgeCls: "bg-sky-100 text-sky-900 border-sky-200", list: buckets.P },
+    { key: "S", title: "Shift Siang (S)", badgeCls: "bg-amber-100 text-amber-900 border-amber-200", list: buckets.S },
+    { key: "M", title: "Shift Malam (M)", badgeCls: "bg-indigo-100 text-indigo-900 border-indigo-200", list: buckets.M },
+    { key: "ABS", title: "Cuti / Sakit / Izin / DL / Bintang", badgeCls: "bg-rose-100 text-[#7f1d1d] border-rose-200", list: buckets.ABS },
+    { key: "L", title: "Libur (L)", badgeCls: "bg-emerald-100 text-emerald-900 border-emerald-200", list: buckets.L }
+  ];
+
+  containerEl.innerHTML = sections.map(sec => {
+    const filteredList = sec.list.filter(it => {
+      if (!query) return true;
+      return it.staff.name.toLowerCase().includes(query)
+        || it.staff.shortName.toLowerCase().includes(query)
+        || it.pos.toLowerCase().includes(query)
+        || it.code.toLowerCase().includes(query);
     });
 
-    document.querySelectorAll('.filter-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeFilter = btn.dataset.filter;
-        renderItems();
+    return `
+      <div class="border border-[#dce3d2] rounded-xl overflow-hidden">
+        <div class="px-3 py-2 bg-[#f4f6f0] flex items-center justify-between">
+          <span class="font-bold text-[#2f3a22]">${sec.title}</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${sec.badgeCls}">${filteredList.length} orang</span>
+        </div>
+        <div class="p-2.5 flex flex-wrap gap-1.5 bg-white">
+          ${filteredList.length === 0
+            ? `<span class="text-[11px] text-slate-400">Tidak ada petugas pada kategori ini.</span>`
+            : filteredList.map(it => `
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#e2e8d8] bg-[#fafbf8]">
+                <span class="font-bold text-[#2f3a22]">${it.staff.shortName}</span>
+                ${(sec.key === "P" || sec.key === "S" || sec.key === "M")
+                  ? `<span class="px-1.5 py-0.2 rounded bg-[#4d5d3b] text-white text-[10px] font-bold">${it.pos}</span>`
+                  : `<span class="px-1.5 py-0.2 rounded bg-[#7f1d1d] text-white text-[10px] font-bold">${it.code}</span>`}
+                ${it.note ? `<span class="text-[10px] text-slate-500" title="${it.note}">(${it.note})</span>` : ""}
+              </div>
+            `).join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function changeMonth(val) {
+  if (!val) return;
+  state.month = val;
+  persistLocal();
+  renderMatrix();
+}
+
+function setViewMode(mode) {
+  state.viewMode = mode;
+  ["shift", "bagian", "perpos", "mikro"].forEach(m => {
+    const b = document.getElementById(`mode-${m}`);
+    if (b) {
+      b.className = m === mode
+        ? "px-3 py-1.5 font-medium bg-blue-600 text-white"
+        : "px-3 py-1.5 font-medium bg-white text-slate-700 hover:bg-slate-50";
+    }
+  });
+  renderMatrix();
+}
+
+function shiftBadgeClass(code) {
+  switch (code) {
+    case "P": return "bg-sky-100 text-sky-900";
+    case "S": return "bg-amber-100 text-amber-900";
+    case "M": return "bg-indigo-100 text-indigo-900";
+    case "L": return "bg-emerald-100 text-emerald-900";
+    case "B": return "bg-purple-100 text-purple-900";
+    default: return "bg-rose-100 text-rose-900 font-bold";
+  }
+}
+
+function renderMatrix() {
+  const container = document.getElementById("matrixContainer");
+  if (!container) return;
+
+  const monthDays = getAllDaysOfMonth(state.month);
+  const targetLeaveInfo = countSundayAndHolidaysInMonth(state.month);
+  const posByDate = {};
+  monthDays.forEach(d => { posByDate[d.date] = computePositionsForDate(d.date, monthDays); });
+
+  let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+  if (state.viewMode === "mikro") {
+    staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+  }
+
+  let warningDays = 0;
+  const dailySummary = monthDays.map(d => {
+    let p = 0, s = 0, m = 0, l = 0, abs = 0;
+    const mainStaff = state.staff.filter(st => !st.group.startsWith("MIKRO"));
+    mainStaff.forEach(st => {
+      const c = getEffectiveShift(st, d.date, monthDays).code;
+      if (c === "P") p++;
+      else if (c === "S") s++;
+      else if (c === "M") m++;
+      else if (c === "L") l++;
+      else abs++;
+    });
+    const q = getDailyQuotaForDay(d);
+    const ok = p >= q.P && s >= q.S && m >= q.M;
+    if (!ok) warningDays++;
+    return { p, s, m, l, abs, q, ok };
+  });
+
+  const warnEl = document.getElementById("warningSummary");
+  if (warnEl) {
+    warnEl.textContent = warningDays > 0
+      ? `⚠️ ${warningDays} hari di bawah kuota minimal (P/S/M)`
+      : `✅ Semua hari memenuhi kuota minimal (Jatah Libur bulan ini: ${targetLeaveInfo.total} hari)`;
+  }
+
+  if (state.viewMode === "perpos") {
+    const allPos = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "NT", "NT2", "NT3", "NT4", "LP1", "LP2", "LP3", "CAD"];
+    let html = `<table class="min-w-full text-[11px] border-collapse"><thead><tr class="bg-slate-100 border-b">
+      <th class="sticky-col-1 px-2 py-2 text-left font-bold border-r">Pos Bagian</th>
+      ${monthDays.map(d => `<th class="px-1.5 py-1.5 text-center border-r min-w-[68px] ${d.isSundayOrHoliday ? "bg-rose-100 text-rose-800" : d.isSaturday ? "bg-amber-50" : ""}">
+        <div>${d.day}</div><div class="text-[10px] font-normal">${d.dayName}</div></th>`).join("")}
+    </tr></thead><tbody>`;
+
+    allPos.forEach(pos => {
+      html += `<tr class="border-b hover:bg-slate-50"><td class="sticky-col-1 px-2 py-1.5 font-bold border-r bg-white">${pos}</td>`;
+      monthDays.forEach(d => {
+        const names = [];
+        staffList.forEach(st => {
+          const eff = getEffectiveShift(st, d.date, monthDays);
+          if ((eff.code === "P" || eff.code === "S" || eff.code === "M") && posByDate[d.date][st.id] === pos) {
+            names.push(`${st.shortName} (${eff.code})`);
+          }
+        });
+        html += `<td class="px-1.5 py-1 border-r text-center ${d.isSundayOrHoliday ? "bg-rose-50/40" : ""}">${names.join("<br>") || "-"}</td>`;
       });
+      html += `</tr>`;
+    });
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+    return;
+  }
+
+  let html = `<table class="min-w-full text-[11px] border-collapse">
+    <thead>
+      <tr class="bg-slate-100 border-b text-slate-700">
+        <th class="sticky-col-1 px-2 py-2 text-center border-r w-[42px]">No</th>
+        <th class="sticky-col-2 px-2.5 py-2 text-left border-r min-w-[180px]">Nama Staf ATLM</th>
+        ${monthDays.map(d => `<th class="px-1 py-1.5 text-center border-r min-w-[36px] ${d.isSundayOrHoliday ? "bg-rose-100 text-rose-800" : d.isSaturday ? "bg-amber-50 text-amber-800" : ""}">
+          <div class="font-bold">${d.day}</div>
+          <div class="text-[9px] font-normal">${d.dayName}</div>
+        </th>`).join("")}
+        <th class="px-2 py-2 text-center border-r bg-sky-50">P</th>
+        <th class="px-2 py-2 text-center border-r bg-amber-50">S</th>
+        <th class="px-2 py-2 text-center border-r bg-indigo-50">M</th>
+        <th class="px-2 py-2 text-center border-r bg-emerald-50">L</th>
+        <th class="px-2 py-2 text-center bg-rose-50">Abs</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  staffList.forEach((st, idx) => {
+    let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
+    html += `<tr class="border-b hover:bg-slate-50/80 bg-white">
+      <td class="sticky-col-1 px-2 py-1.5 text-center border-r text-slate-500">${idx + 1}</td>
+      <td class="sticky-col-2 px-2.5 py-1.5 border-r font-semibold text-slate-800 whitespace-nowrap" title="${st.name}">
+        <div>${st.shortName}</div>
+        <div class="text-[9px] font-normal text-slate-400">${st.group}</div>
+      </td>`;
+
+    monthDays.forEach(d => {
+      const eff = getEffectiveShift(st, d.date, monthDays);
+      if (eff.code === "P") cP++;
+      else if (eff.code === "S") cS++;
+      else if (eff.code === "M") cM++;
+      else if (eff.code === "L") cL++;
+      else cAbs++;
+
+      const pos = posByDate[d.date]?.[st.id] || "";
+      const displayVal = state.viewMode === "bagian"
+        ? ((eff.code === "P" || eff.code === "S" || eff.code === "M") ? (pos || eff.code) : eff.code)
+        : eff.code;
+
+      const hasNote = Boolean(eff.note);
+      html += `<td onclick="openCellModal('${st.id}', '${d.date}')"
+        title="${st.shortName} (${d.date}): ${eff.code}${pos ? ' - Pos ' + pos : ''}${eff.note ? ' | Catatan: ' + eff.note : ''}"
+        class="relative cursor-pointer px-1 py-1.5 text-center border-r font-semibold ${shiftBadgeClass(eff.code)} ${hasNote ? "abs-note-dot" : ""} hover:ring-2 hover:ring-blue-400">
+        ${displayVal}
+      </td>`;
     });
 
-    document.getElementById('btnResetData').addEventListener('click', () => {
-      items = [...DEFAULT_ITEMS];
-      saveItems();
-      renderItems();
-    });
+    html += `<td class="px-2 py-1.5 text-center border-r font-bold bg-sky-50/50">${cP}</td>
+      <td class="px-2 py-1.5 text-center border-r font-bold bg-amber-50/50">${cS}</td>
+      <td class="px-2 py-1.5 text-center border-r font-bold bg-indigo-50/50">${cM}</td>
+      <td class="px-2 py-1.5 text-center border-r font-bold bg-emerald-50/50">${cL}</td>
+      <td class="px-2 py-1.5 text-center font-bold bg-rose-50/50">${cAbs}</td>
+    </tr>`;
+  });
 
-    loadItems();
-    renderItems();
-  </script>
+  html += `
+    <tr class="bg-slate-100 border-t-2 border-slate-300 font-bold text-[10px]">
+      <td colspan="2" class="sticky-col-1 px-2.5 py-1.5 border-r text-right">Rekap P / S / M</td>
+      ${dailySummary.map(s => `<td class="px-1 py-1.5 text-center border-r ${s.ok ? "text-slate-700" : "bg-amber-200 text-amber-950"}">
+        <div>${s.p}/${s.s}/${s.m}</div>
+      </td>`).join("")}
+      <td colspan="5" class="px-2 py-1.5 text-center">Kuota Harian</td>
+    </tr>
+  </tbody></table>`;
+
+  container.innerHTML = html;
+}
+
+function openCellModal(staffId, ds) {
+  if (currentUser.role !== "admin") {
+    const st = state.staff.find(x => x.id === staffId);
+    const eff = getEffectiveShift(st, ds, getAllDaysOfMonth(state.month));
+    alert(`${st?.name || staffId}\nTanggal: ${ds}\nShift: ${eff.code}${eff.note ? `\nCatatan: ${eff.note}` : ""}\n\n(Login sebagai Admin untuk mengedit sel jadwal)`);
+    return;
+  }
+  editingCell = { staffId, date: ds };
+  const st = state.staff.find(x => x.id === staffId);
+  const eff = getEffectiveShift(st, ds, getAllDaysOfMonth(state.month));
+
+  document.getElementById("cellModalTitle").textContent = `Edit Jadwal: ${st?.shortName || staffId} (${ds})`;
+  document.getElementById("cellCodeSelect").value = eff.code;
+  document.getElementById("cellNoteInput").value = eff.note || "";
+  document.getElementById("cellPosSelect").value = eff.posOverride || "";
+  document.getElementById("swapModeSelect").value = "";
+
+  const partnerSel = document.getElementById("swapPartnerSelect");
+  partnerSel.innerHTML = `<option value="">-- Pilih Partner Staf --</option>` +
+    state.staff.filter(x => x.id !== staffId).map(x => `<option value="${x.id}">${x.shortName} (${x.group})</option>`).join("");
+  document.getElementById("swapPreviewHint").textContent = "";
+
+  const modal = document.getElementById("cellModal");
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+function updateSwapPreviewHint() {
+  if (!editingCell) return;
+  const mode = document.getElementById("swapModeSelect").value;
+  const partnerId = document.getElementById("swapPartnerSelect").value;
+  const hint = document.getElementById("swapPreviewHint");
+  if (!mode || !partnerId) {
+    hint.textContent = "";
+    return;
+  }
+  const monthDays = getAllDaysOfMonth(state.month);
+  const stA = state.staff.find(x => x.id === editingCell.staffId);
+  const stB = state.staff.find(x => x.id === partnerId);
+  const effA = getEffectiveShift(stA, editingCell.date, monthDays);
+  const effB = getEffectiveShift(stB, editingCell.date, monthDays);
+  hint.textContent = mode === "TUKAR"
+    ? `${stA.shortName} (${effA.code} → ${effB.code}) bertukar dengan ${stB.shortName} (${effB.code} → ${effA.code}).`
+    : `${stB.shortName} menggantikan shift ${effA.code} milik ${stA.shortName}.`;
+}
+
+function saveSingleCellEdit() {
+  if (!editingCell) return;
+  const { staffId, date } = editingCell;
+  const code = document.getElementById("cellCodeSelect").value;
+  const note = document.getElementById("cellNoteInput").value.trim();
+  const pos = document.getElementById("cellPosSelect").value;
+  const swapMode = document.getElementById("swapModeSelect").value;
+  const partnerId = document.getElementById("swapPartnerSelect").value;
+
+  if (!state.overrides) state.overrides = {};
+  if (!state.overrides[date]) state.overrides[date] = {};
+
+  if (swapMode && partnerId) {
+    const monthDays = getAllDaysOfMonth(state.month);
+    const stA = state.staff.find(x => x.id === staffId);
+    const stB = state.staff.find(x => x.id === partnerId);
+    const effA = getEffectiveShift(stA, date, monthDays);
+    const effB = getEffectiveShift(stB, date, monthDays);
+
+    if (swapMode === "TUKAR") {
+      state.overrides[date][staffId] = { code: effB.code, note: note || `Tukar dgn ${stB.shortName}`, pos: "" };
+      state.overrides[date][partnerId] = { code: effA.code, note: `Tukar dgn ${stA.shortName}`, pos: "" };
+    } else if (swapMode === "GANTI") {
+      state.overrides[date][staffId] = { code, note: note || `Diganti ${stB.shortName}`, pos: "" };
+      state.overrides[date][partnerId] = { code: effA.code, note: `Ganti ${stA.shortName}`, pos: "" };
+    }
+  } else {
+    state.overrides[date][staffId] = { code, note, pos };
+  }
+
+  persistLocal();
+  closeModal("cellModal");
+  renderAll();
+}
+
+function resetSingleCellAuto() {
+  if (!editingCell) return;
+  const { staffId, date } = editingCell;
+  if (state.overrides?.[date]?.[staffId]) {
+    delete state.overrides[date][staffId];
+  }
+  persistLocal();
+  closeModal("cellModal");
+  renderAll();
+}
+
+function closeModal(id) {
+  const m = document.getElementById(id);
+  if (m) {
+    m.classList.add("hidden");
+    m.classList.remove("flex");
+  }
+}
+
+function autoOptimizeMonthLeave() {
+  const monthDays = getAllDaysOfMonth(state.month);
+  const targetL = countSundayAndHolidaysInMonth(state.month).total;
+  if (!state.overrides) state.overrides = {};
+
+  state.staff.filter(s => s.group === "ROTASI").forEach(st => {
+    let curL = monthDays.filter(d => getEffectiveShift(st, d.date, monthDays).code === "L").length;
+    for (const d of monthDays) {
+      if (curL >= targetL) break;
+      const eff = getEffectiveShift(st, d.date, monthDays);
+      if (eff.code === "P" || eff.code === "S") {
+        const q = getDailyQuotaForDay(d);
+        let pCount = 0, sCount = 0;
+        state.staff.filter(x => !x.group.startsWith("MIKRO")).forEach(x => {
+          const c = getEffectiveShift(x, d.date, monthDays).code;
+          if (c === "P") pCount++;
+          if (c === "S") sCount++;
+        });
+        if ((eff.code === "P" && pCount > q.P) || (eff.code === "S" && sCount > q.S)) {
+          if (!state.overrides[d.date]) state.overrides[d.date] = {};
+          state.overrides[d.date][st.id] = { code: "L", note: "Alokasi jatah L", pos: "" };
+          curL++;
+        }
+      }
+    }
+  });
+  persistLocal();
+  renderAll();
+  alert("Alokasi otomatis jatah libur selesai dijalankan.");
+}
+
+function regenerateMonthSchedule() {
+  if (!confirm(`Hapus semua editan manual pada bulan ${state.month} dan kembalikan ke pola otomatis?`)) return;
+  const monthDays = getAllDaysOfMonth(state.month);
+  monthDays.forEach(d => {
+    if (state.overrides?.[d.date]) delete state.overrides[d.date];
+  });
+  persistLocal();
+  renderAll();
+}
+
+function renderStaffTable() {
+  const container = document.getElementById("staffTableContainer");
+  const resignEl = document.getElementById("resignListContainer");
+  if (!container) return;
+
+  let html = `<table class="min-w-full text-xs border-collapse">
+    <thead>
+      <tr class="bg-slate-100 border-b text-left text-slate-700">
+        <th class="px-3 py-2.5 border-r">No</th>
+        <th class="px-3 py-2.5 border-r">Nama Lengkap &amp; Gelar</th>
+        <th class="px-3 py-2.5 border-r">Nama Singkat</th>
+        <th class="px-3 py-2.5 border-r">Kelompok</th>
+        <th class="px-3 py-2.5 border-r text-center">Offset</th>
+        <th class="px-3 py-2.5 border-r">Peran Pos</th>
+        <th class="px-3 py-2.5 border-r">Catatan Absen Aktif</th>
+        <th class="px-3 py-2.5 text-center">Aksi</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  state.staff.forEach((st, i) => {
+    const absText = (st.absences || []).map(a => `${a.type} (${a.start} s/d ${a.end}${a.note ? ": " + a.note : ""})`).join("; ") || "-";
+    html += `<tr class="border-b hover:bg-slate-50">
+      <td class="px-3 py-2 border-r">${i + 1}</td>
+      <td class="px-3 py-2 border-r font-semibold">${st.name}</td>
+      <td class="px-3 py-2 border-r">${st.shortName}</td>
+      <td class="px-3 py-2 border-r"><span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${st.group}</span></td>
+      <td class="px-3 py-2 border-r text-center">${st.offset}</td>
+      <td class="px-3 py-2 border-r">${st.fixedRole || "-"}</td>
+      <td class="px-3 py-2 border-r text-rose-700">${absText}</td>
+      <td class="px-3 py-2 text-center space-x-1">
+        <button data-admin-only="true" onclick="requireAdmin(() => openStaffModal('${st.id}'))" class="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold">Edit / Absen</button>
+        <button data-admin-only="true" onclick="requireAdmin(() => resignStaff('${st.id}'))" class="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold">Resign</button>
+      </td>
+    </tr>`;
+  });
+  html += `</tbody></table>`;
+  container.innerHTML = html;
+
+  if (resignEl) {
+    resignEl.innerHTML = (!state.resigned || state.resigned.length === 0)
+      ? "Belum ada staf resign tercatat."
+      : state.resigned.map(r => `<div class="flex items-center justify-between py-1 border-b">
+          <span><b>${r.name}</b> (${r.group}) — Resign: ${r.resignDate || "-"}</span>
+          <button data-admin-only="true" onclick="requireAdmin(() => restoreResignedStaff('${r.id}'))" class="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px]">Aktifkan Kembali</button>
+        </div>`).join("");
+  }
+  applyRolePermissions();
+}
+
+function openStaffModal(staffId) {
+  editingStaffId = staffId;
+  const st = staffId ? state.staff.find(x => x.id === staffId) : { name: "", shortName: "", group: "ROTASI", offset: 0, fixedRole: "", absences: [] };
+  document.getElementById("staffModalTitle").textContent = staffId ? `Edit Profil Staf: ${st.shortName}` : "Tambah Staf ATLM Baru";
+  document.getElementById("stName").value = st.name || "";
+  document.getElementById("stShortName").value = st.shortName || "";
+  document.getElementById("stGroup").value = st.group || "ROTASI";
+  document.getElementById("stOffset").value = st.offset ?? 0;
+  document.getElementById("stFixedRole").value = st.fixedRole || "";
+  document.getElementById("absStart").value = "";
+  document.getElementById("absEnd").value = "";
+  document.getElementById("absNote").value = "";
+
+  renderStaffModalAbsences(st.absences || []);
+  const m = document.getElementById("staffModal");
+  m.classList.remove("hidden");
+  m.classList.add("flex");
+}
+
+function renderStaffModalAbsences(absList) {
+  const box = document.getElementById("absRangesList");
+  if (!box) return;
+  if (!absList.length) {
+    box.innerHTML = `<div class="text-slate-400">Belum ada rentang absen.</div>`;
+    return;
+  }
+  box.innerHTML = absList.map((a, idx) => `
+    <div class="flex items-center justify-between bg-rose-50 border border-rose-200 rounded px-2 py-1">
+      <span><b>${a.type}</b>: ${a.start} s/d ${a.end} (${a.note || "-"})</span>
+      <button type="button" onclick="removeStaffAbsence(${idx})" class="text-rose-700 font-bold">Hapus</button>
+    </div>
+  `).join("");
+}
+
+function removeStaffAbsence(idx) {
+  if (!editingStaffId) return;
+  const st = state.staff.find(x => x.id === editingStaffId);
+  if (!st || !st.absences) return;
+  st.absences.splice(idx, 1);
+  renderStaffModalAbsences(st.absences);
+}
+
+function saveStaffModal() {
+  const name = document.getElementById("stName").value.trim();
+  const shortName = document.getElementById("stShortName").value.trim().toUpperCase();
+  const group = document.getElementById("stGroup").value;
+  const offset = Number(document.getElementById("stOffset").value) || 0;
+  const fixedRole = document.getElementById("stFixedRole").value;
+
+  const absType = document.getElementById("absTypeSelect").value;
+  const absStart = document.getElementById("absStart").value;
+  const absEnd = document.getElementById("absEnd").value || absStart;
+  const absNote = document.getElementById("absNote").value.trim();
+
+  if (!name || !shortName) {
+    alert("Nama lengkap dan nama singkat wajib diisi.");
+    return;
+  }
+
+  let st;
+  if (editingStaffId) {
+    st = state.staff.find(x => x.id === editingStaffId);
+    st.name = name;
+    st.shortName = shortName;
+    st.group = group;
+    st.offset = offset;
+    st.fixedRole = fixedRole;
+  } else {
+    st = { id: "st-" + Date.now(), name, shortName, group, offset, fixedRole, absences: [] };
+    state.staff.push(st);
+  }
+
+  if (absStart) {
+    if (!st.absences) st.absences = [];
+    st.absences.push({ type: absType, start: absStart, end: absEnd, note: absNote });
+  }
+
+  persistLocal();
+  closeModal("staffModal");
+  renderAll();
+}
+
+function resignStaff(staffId) {
+  const idx = state.staff.findIndex(x => x.id === staffId);
+  if (idx < 0) return;
+  const st = state.staff[idx];
+  if (!confirm(`Keluarkan ${st.name} dari jadwal aktif karena resign?`)) return;
+  st.resignDate = getTodayWIB();
+  if (!state.resigned) state.resigned = [];
+  state.resigned.push(st);
+  state.staff.splice(idx, 1);
+  persistLocal();
+  renderAll();
+}
+
+function restoreResignedStaff(staffId) {
+  const idx = (state.resigned || []).findIndex(x => x.id === staffId);
+  if (idx < 0) return;
+  const st = state.resigned[idx];
+  delete st.resignDate;
+  state.staff.push(st);
+  state.resigned.splice(idx, 1);
+  persistLocal();
+  renderAll();
+}
+
+function autoFillHandoverStaff() {
+  const tglEl = document.getElementById("hoTanggal");
+  const shEl = document.getElementById("hoShift");
+  const atlmEl = document.getElementById("hoAtlm");
+  if (!tglEl || !shEl || !atlmEl) return;
+  if (!tglEl.value) tglEl.value = getTodayWIB();
+  const ds = tglEl.value;
+  const sh = shEl.value;
+  const monthDays = getAllDaysOfMonth(ds.slice(0, 7));
+  const names = state.staff.filter(s => getEffectiveShift(s, ds, monthDays).code === sh).map(s => s.shortName);
+  atlmEl.value = names.join(", ");
+}
+
+function submitHandover(e) {
+  e.preventDefault();
+  const item = {
+    id: editingHandoverId || ("ho-" + Date.now()),
+    lokasi: document.getElementById("hoLokasi").value,
+    shift: document.getElementById("hoShift").value,
+    tanggal: document.getElementById("hoTanggal").value,
+    atlm: document.getElementById("hoAtlm").value.trim(),
+    admin: document.getElementById("hoAdmin").value.trim(),
+    pendingIn: document.getElementById("hoPendingIn").value,
+    pendingOut: document.getElementById("hoPendingOut").value.trim(),
+    kritisStatus: document.getElementById("hoKritisStatus").value,
+    kritisNote: document.getElementById("hoKritisNote").value.trim(),
+    alatStatus: document.getElementById("hoAlatStatus").value,
+    laporKe: document.getElementById("hoLaporKe").value,
+    alatNote: document.getElementById("hoAlatNote").value.trim(),
+    wa: document.getElementById("hoWa").value,
+    operanAdmin: document.getElementById("hoOperanAdmin").value.trim(),
+    updatedAt: new Date().toISOString()
+  };
+
+  if (!Array.isArray(state.handovers)) state.handovers = [];
+  if (editingHandoverId) {
+    const idx = state.handovers.findIndex(x => x.id === editingHandoverId);
+    if (idx >= 0) state.handovers[idx] = item;
+    editingHandoverId = null;
+    document.getElementById("btnSubmitHandover").textContent = "Simpan Laporan HandOver";
+    document.getElementById("btnCancelEditHandover").classList.add("hidden");
+  } else {
+    state.handovers.unshift(item);
+  }
+  persistLocal();
+  renderHandoverRekap();
+  alert("Laporan HandOver berhasil disimpan.");
+}
+
+function cancelEditHandover() {
+  editingHandoverId = null;
+  document.getElementById("btnSubmitHandover").textContent = "Simpan Laporan HandOver";
+  document.getElementById("btnCancelEditHandover").classList.add("hidden");
+}
+
+function renderHandoverRekap() {
+  const container = document.getElementById("handoverRekapContainer");
+  if (!container) return;
+  const list = state.handovers || [];
+  if (!list.length) {
+    container.innerHTML = `<div class="text-xs text-slate-500">Belum ada laporan HandOver shift yang tercatat.</div>`;
+    return;
+  }
+  container.innerHTML = `<h3 class="text-sm font-bold text-slate-800 mb-2">Rekap Laporan HandOver (${list.length})</h3>
+    <table class="min-w-full text-xs border-collapse">
+      <thead><tr class="bg-slate-100 border-b text-left">
+        <th class="px-2.5 py-2 border-r">Tanggal / Shift</th>
+        <th class="px-2.5 py-2 border-r">Lokasi</th>
+        <th class="px-2.5 py-2 border-r">ATLM &amp; Admin</th>
+        <th class="px-2.5 py-2 border-r">Pendingan Next</th>
+        <th class="px-2.5 py-2 border-r">Nilai Kritis &amp; Alat</th>
+        <th class="px-2.5 py-2">Operan Admin</th>
+      </tr></thead>
+      <tbody>
+        ${list.map(h => `<tr class="border-b hover:bg-slate-50">
+          <td class="px-2.5 py-2 border-r font-semibold">${h.tanggal} (${h.shift})</td>
+          <td class="px-2.5 py-2 border-r">${h.lokasi}</td>
+          <td class="px-2.5 py-2 border-r">ATLM: ${h.atlm}<br>Admin: ${h.admin}</td>
+          <td class="px-2.5 py-2 border-r">${h.pendingOut}</td>
+          <td class="px-2.5 py-2 border-r">Kritis: ${h.kritisStatus} (${h.kritisNote})<br>Alat: ${h.alatStatus} (${h.alatNote})</td>
+          <td class="px-2.5 py-2">${h.operanAdmin}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function renderAdminSettings() {
+  const emailsEl = document.getElementById("adminEmailListContainer");
+  if (emailsEl) {
+    emailsEl.innerHTML = getAdminEmailsList().map(em => `
+      <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-slate-200">
+        <span>${em}</span>
+        ${DEFAULT_ADMIN_EMAILS.includes(em) ? `<span class="text-[10px] text-slate-400">Default</span>` :
+          `<button data-admin-only="true" onclick="requireAdmin(() => removeAdminEmail('${em}'))" class="text-rose-600 font-bold">Hapus</button>`}
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("cfgMinPagiWeekday").value = state.quota.minPagiWeekday;
+  document.getElementById("cfgMinPagiSat").value = state.quota.minPagiSat;
+  document.getElementById("cfgMinOther").value = state.quota.minOther;
+  document.getElementById("cfgClientId").value = localStorage.getItem("atlm_gdrive_client_id") || "";
+
+  const holEl = document.getElementById("holidayListContainer");
+  if (holEl) {
+    holEl.innerHTML = (state.holidays || []).map(h => `
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-200">
+        ${h}
+        <button data-admin-only="true" onclick="requireAdmin(() => removeHolidayDate('${h}'))" class="font-bold hover:text-rose-700">×</button>
+      </span>
+    `).join("");
+  }
+  applyRolePermissions();
+}
+
+function addAdminEmail() {
+  const inp = document.getElementById("newAdminEmailInput");
+  const em = (inp.value || "").toLowerCase().trim();
+  if (!em.includes("@")) return;
+  if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
+  if (!state.adminEmails.includes(em)) state.adminEmails.push(em);
+  inp.value = "";
+  persistLocal();
+  renderAdminSettings();
+}
+
+function removeAdminEmail(em) {
+  state.adminEmails = getAdminEmailsList().filter(x => x !== em);
+  persistLocal();
+  renderAdminSettings();
+}
+
+function updateQuotaConfig() {
+  state.quota.minPagiWeekday = Number(document.getElementById("cfgMinPagiWeekday").value) || 12;
+  state.quota.minPagiSat = Number(document.getElementById("cfgMinPagiSat").value) || 7;
+  state.quota.minOther = Number(document.getElementById("cfgMinOther").value) || 5;
+  persistLocal();
+  renderAll();
+}
+
+function addHolidayDate() {
+  const val = document.getElementById("newHolidayDateInput").value;
+  if (!val) return;
+  state.holidays = mergeHolidays([...(state.holidays || []), val]);
+  persistLocal();
+  renderAdminSettings();
+  renderAll();
+}
+
+function removeHolidayDate(ds) {
+  state.holidays = (state.holidays || []).filter(x => x !== ds);
+  persistLocal();
+  renderAdminSettings();
+  renderAll();
+}
+
+function populateStaffViewDropdown() {
+  const sel = document.getElementById("stafViewSelect");
+  const lbl = document.getElementById("stafViewMonthLabel");
+  if (lbl) lbl.textContent = state.month;
+  if (!sel) return;
+  const q = (document.getElementById("stafViewSearchInput")?.value || "").toLowerCase().trim();
+  const prevVal = sel.value;
+  const filtered = state.staff.filter(s => !q || s.name.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q));
+  sel.innerHTML = filtered.map(s => `<option value="${s.id}">${s.shortName} — ${s.name} (${s.group})</option>`).join("");
+  if (filtered.some(s => s.id === prevVal)) sel.value = prevVal;
+}
+
+function filterStaffViewDropdown() {
+  populateStaffViewDropdown();
+  renderStaffPersonalView();
+}
+
+function renderStaffPersonalView() {
+  const sel = document.getElementById("stafViewSelect");
+  const box = document.getElementById("stafViewContent");
+  if (!sel || !box || !sel.value) return;
+
+  const st = state.staff.find(x => x.id === sel.value);
+  if (!st) return;
+
+  const monthDays = getAllDaysOfMonth(state.month);
+  const targetL = countSundayAndHolidaysInMonth(state.month).total;
+  let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
+
+  const rows = monthDays.map(d => {
+    const eff = getEffectiveShift(st, d.date, monthDays);
+    const posMap = computePositionsForDate(d.date, monthDays);
+    const pos = posMap[st.id] || eff.posOverride || "-";
+    if (eff.code === "P") cP++;
+    else if (eff.code === "S") cS++;
+    else if (eff.code === "M") cM++;
+    else if (eff.code === "L") cL++;
+    else cAbs++;
+
+    return `<tr class="border-b ${d.isSundayOrHoliday ? "bg-rose-50/40" : ""}">
+      <td class="px-3 py-1.5 border-r font-medium">${d.date} (${d.dayName})</td>
+      <td class="px-3 py-1.5 border-r text-center"><span class="px-2 py-0.5 rounded font-bold ${shiftBadgeClass(eff.code)}">${eff.code}</span></td>
+      <td class="px-3 py-1.5 border-r text-center font-semibold">${(eff.code === "P" || eff.code === "S" || eff.code === "M") ? pos : "-"}</td>
+      <td class="px-3 py-1.5 text-slate-600">${eff.note || "-"}</td>
+    </tr>`;
+  }).join("");
+
+  box.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Pagi (P)</div><div class="text-lg font-bold text-sky-700">${cP}</div></div>
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Siang (S)</div><div class="text-lg font-bold text-amber-700">${cS}</div></div>
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Malam (M)</div><div class="text-lg font-bold text-indigo-700">${cM}</div></div>
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Libur Aktual (L)</div><div class="text-lg font-bold text-emerald-700">${cL}</div></div>
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Jatah L Bulan Ini</div><div class="text-lg font-bold text-slate-800">${targetL}</div></div>
+      <div class="bg-white p-3 rounded-xl border"><div class="text-slate-500">Cuti / Absen</div><div class="text-lg font-bold text-rose-700">${cAbs}</div></div>
+    </div>
+    <div class="bg-white rounded-xl border overflow-x-auto">
+      <table class="min-w-full text-xs border-collapse">
+        <thead><tr class="bg-slate-100 border-b text-left">
+          <th class="px-3 py-2 border-r">Tanggal</th>
+          <th class="px-3 py-2 border-r text-center">Shift</th>
+          <th class="px-3 py-2 border-r text-center">Pos Bagian</th>
+          <th class="px-3 py-2">Keterangan</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function exportScheduleExcel() {
+  const monthDays = getAllDaysOfMonth(state.month);
+  const wsData = [
+    ["No", "Nama Lengkap", "Nama Singkat", "Kelompok", ...monthDays.map(d => `${d.day} (${d.dayName})`), "P", "S", "M", "L", "Absen"]
+  ];
+
+  state.staff.forEach((st, idx) => {
+    let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
+    const codes = monthDays.map(d => {
+      const c = getEffectiveShift(st, d.date, monthDays).code;
+      if (c === "P") cP++;
+      else if (c === "S") cS++;
+      else if (c === "M") cM++;
+      else if (c === "L") cL++;
+      else cAbs++;
+      return c;
+    });
+    wsData.push([idx + 1, st.name, st.shortName, st.group, ...codes, cP, cS, cM, cL, cAbs]);
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  XLSX.utils.book_append_sheet(wb, ws, `Jadwal_${state.month}`);
+  XLSX.writeFile(wb, `Jadwal_ATLM_${state.month}.xlsx`);
+}
+
+function exportJsonBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `backup_jadwal_atlm_${state.month}.json`;
+  a.click();
+}
+
+function resetToDefaultTemplate() {
+  if (!confirm("Reset semua data staf dan jadwal ke template bawaan?")) return;
+  localStorage.removeItem("atlm_app_state_v2");
+  location.reload();
+}
+
+function handleExcelUpload(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const wb = XLSX.read(ev.target.result, { type: "binary" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    alert(`File Excel berhasil dibaca (${rows.length} baris).`);
+  };
+  reader.readAsBinaryString(file);
+}
+
+function renderAll() {
+  const inpMonth = document.getElementById("inputMonth");
+  if (inpMonth) inpMonth.value = state.month;
+  renderHomeTab();
+  renderMatrix();
+  renderStaffTable();
+  renderHandoverRekap();
+  renderAdminSettings();
+  populateStaffViewDropdown();
+  renderStaffPersonalView();
+  applyRolePermissions();
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  loadLocal();
+  loadSession();
+
+  const hash = window.location.hash;
+  if (hash && hash.includes("access_token=")) {
+    const params = new URLSearchParams(hash.substring(1));
+    const token = params.get("access_token");
+    if (token) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      handleGoogleAccessToken(token);
+    }
+  } else if (googleAccessToken) {
+    handleGoogleAccessToken(googleAccessToken);
+  }
+
+  startHomeClock();
+  renderAll();
+  switchTab("home");
+});
+</script>
 </body>
 </html>
