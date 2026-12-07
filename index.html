@@ -61,7 +61,8 @@
   <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-lg font-bold text-white tracking-tight">Jadwal ATLM &amp; HandOver Lab</h1>
-      
+      <p class="text-xs text-[#e8eedf]">Rotasi shift, penempatan bagian, absen/resign, serah terima shift &amp; sinkronisasi Google Drive</p>
+    </div>
 
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <span id="userRoleBadge" class="px-2.5 py-1.5 rounded-lg bg-[#f4f6f0] text-[#2f3a22] font-semibold border border-[#b9c5a9]">
@@ -261,10 +262,13 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button data-admin-only="true" onclick="requireAdmin(() => regenerateMonthSchedule())" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-medium">
+        <button data-admin-only="true" onclick="requireAdmin(() => autoOptimizeMonthLeave())" class="px-3 py-1.5 rounded-lg btn-olive font-semibold" title="Alokasikan sisa jatah L (blok MM + tanggal merah + tabungan L) tanpa melanggar kuota minimal">
+          Alokasi Otomatis Jatah L
+        </button>
+        <button data-admin-only="true" onclick="requireAdmin(() => regenerateMonthSchedule())" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium">
           Generate Ulang Bulan
         </button>
-        <button onclick="exportScheduleExcel()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium">
+        <button onclick="exportScheduleExcel()" class="px-3 py-1.5 rounded-lg btn-deepred font-medium">
           Export .XLSX
         </button>
       </div>
@@ -680,6 +684,11 @@ const DEFAULT_ADMIN_EMAILS = [
   "labpatklinbunut@gmail.com"
 ];
 
+function normalizeShiftCode(code) {
+  const c = String(code || "").trim().toUpperCase();
+  return c === "#" ? "L" : c;
+}
+
 const ABSENCE_CODES = ["CT", "SKT", "DL", "IZN", "IB", "DLL"];
 const ABSENCE_LABELS = {
   CT: "Cuti",
@@ -791,7 +800,6 @@ async function handleGoogleAccessToken(token) {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (!res.ok) {
-      // Token mungkin kedaluwarsa saat halaman di-refresh
       if (currentUser && currentUser.email) {
         currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
         saveSession();
@@ -808,7 +816,6 @@ async function handleGoogleAccessToken(token) {
     saveSession();
     applyRolePermissions();
     await loadFromGoogleDrive();
-    // Periksa ulang role setelah database Drive termuat (jika ada penambahan admin di Drive)
     currentUser.role = isAdminEmail(currentUser.email) ? "admin" : "viewer";
     saveSession();
     applyRolePermissions();
@@ -933,7 +940,6 @@ const INITIAL_STAFF = [
   { id: "st-29", name: "RESI HARTINI, Amd. AK.", shortName: "RESI", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
   { id: "st-30", name: "SOPI SETIAWATI, Amd. AK", shortName: "SOPI", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
   { id: "st-31", name: "TSANI SUCI SYAHARANI. Amd. AK.", shortName: "TSANI", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
-  // 4 Tim Mikrobiologi (terpisah dari rotasi 31 staf)
   { id: "st-m1", name: "WINI WAHYUNI", shortName: "WINI", group: "MIKRO_TETAP", offset: 0, fixedRole: "", absences: [] },
   { id: "st-m2", name: "NEWAGENTA", shortName: "NEWAGENTA", group: "MIKRO_ROTASI", offset: 0, fixedRole: "", absences: [] },
   { id: "st-m3", name: "SHINTA", shortName: "SHINTA", group: "MIKRO_ROTASI", offset: 1, fixedRole: "", absences: [] },
@@ -951,12 +957,10 @@ let state = {
   adminEmails: [...DEFAULT_ADMIN_EMAILS],
   quota: { minPagiWeekday: 12, minPagiSat: 7, minOther: 5 },
   holidays: [
-    // Libur Nasional & Cuti Bersama 2026 (termasuk 24-25 Des)
     "2026-01-01", "2026-01-16", "2026-02-16", "2026-02-17", "2026-03-18", "2026-03-19",
     "2026-03-20", "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-04-03",
     "2026-04-05", "2026-05-01", "2026-05-14", "2026-05-15", "2026-05-27", "2026-05-28",
     "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25", "2026-12-24", "2026-12-25",
-    // Libur Nasional & Cuti Bersama 2027 (termasuk 1 Jan 2027)
     "2027-01-01", "2027-01-05", "2027-02-06", "2027-02-07", "2027-03-09", "2027-03-10",
     "2027-03-11", "2027-03-12", "2027-03-26", "2027-03-28", "2027-05-01", "2027-05-06",
     "2027-05-17", "2027-05-18", "2027-05-20", "2027-06-01", "2027-06-06", "2027-08-14",
@@ -1031,7 +1035,7 @@ function addAdminEmail() {
     return;
   }
   if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
-        state.holidays = mergeHolidays(state.holidays);
+  state.holidays = mergeHolidays(state.holidays);
   if (!state.adminEmails.includes(email)) {
     state.adminEmails.push(email);
   }
@@ -1119,7 +1123,8 @@ function getEffectiveCellBase(staff, dayInfo, dayIndexFromRef, ym) {
   const key = `${ym || state.month}|${staff.id}|${dayInfo.iso}`;
   const ov = (state.overrides && state.overrides[key]) ? state.overrides[key] : null;
 
-  const code = (ov && typeof ov.code === "string" && ov.code.trim() !== "") ? ov.code.trim() : baseCode;
+  const rawCode = (ov && typeof ov.code === "string" && ov.code.trim() !== "") ? ov.code.trim() : baseCode;
+  const code = normalizeShiftCode(rawCode);
   const pos = (ov && typeof ov.pos === "string") ? ov.pos.trim() : "";
   const note = (ov && typeof ov.note === "string" && ov.note.trim() !== "") ? ov.note.trim() : (abs ? abs.note : "");
   return {
@@ -1150,10 +1155,8 @@ function computeMonthMatrix() {
     if (isWeekdayWork && d.dow <= 4) monThuWorkCount++;
     const remWeekdays = isWeekdayWork ? (totalWeekdaysInMonth - weekdayWorkCount + 1) : 0;
 
-    // 1. Tentukan kode shift awal (menggunakan helper tunggal getEffectiveCellBase)
     const dayShifts = activeStaff.map(st => getEffectiveCellBase(st, d, diffDays, state.month));
 
-    // Aturan khusus Siti Nurhaeni: otomatis P pada Sen-Kam selama 10 HK awal Rina atau saat Rina tidak P
     if (isWeekdayWork && d.dow <= 4) {
       const rinaItem = dayShifts.find(x => x.st.fixedRole === "RINA_VALIDATOR");
       const sitiItem = dayShifts.find(x => x.st.fixedRole === "SITI_VALIDATOR");
@@ -1167,7 +1170,6 @@ function computeMonthMatrix() {
       }
     }
 
-    // 2. Penempatan pos bagian otomatis (terikat fixedRole / id)
     const morningPool = dayShifts.filter(x => x.code === "P" && !x.st.group.startsWith("MIKRO"));
     const usedPos = new Set();
 
@@ -1247,13 +1249,11 @@ function computeMonthMatrix() {
 // ============================================================================
 // RENDER UI
 // ============================================================================
-
 function renderHolidayList() {
   const container = document.getElementById("holidayListContainer");
   if (!container) return;
   state.holidays = mergeHolidays(state.holidays);
   const monthHolidays = state.holidays.filter(d => d.startsWith(state.month));
-  const otherCount = state.holidays.length - monthHolidays.length;
   let badges = monthHolidays.map(d => `
     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold border border-rose-200">
       ${d}
@@ -1344,24 +1344,31 @@ function renderMatrix() {
     <th class="border border-slate-200 px-2 py-1 text-center bg-slate-200/70">S</th>
     <th class="border border-slate-200 px-2 py-1 text-center bg-slate-200/70">M</th>
     <th class="border border-slate-200 px-2 py-1 text-center bg-slate-200/70">L</th>
-    <th class="border border-slate-200 px-2 py-1 text-center bg-purple-100 text-purple-900" title="Total hari ketidakhadiran (CT, SKT, DL, IZN, IB, DLL)">ABS</th>
+    <th class="border border-slate-200 px-2 py-1 text-center bg-[#eef3e6] text-[#2f3a22]" title="Hak L bulan berjalan = (2 x blok MM) + jumlah tanggal merah bulan ini">Hak L</th>
+    <th class="border border-slate-200 px-2 py-1 text-center bg-amber-100 text-amber-950" title="Saldo akumulasi L: (+) Tabungan L, (-) Hutang L, (0) Lunas/Habis">Saldo L</th>
+    <th class="border border-slate-200 px-2 py-1 text-center bg-purple-100 text-purple-900" title="Total hari ketidakhadiran di luar jatah L (CT, SKT, DL, IZN, IB, DLL)">ABS</th>
+    <th class="border border-slate-200 px-2 py-1 text-center bg-sky-100 text-sky-950" title="Total jam kerja aktual (P=7j, S=7j, M=10j, NonShift=7j, Tetap=8.5j). Target minimal 150 jam">Jam</th>
+    <th class="border border-slate-200 px-2 py-1 text-center bg-rose-100 text-rose-950" title="Kelebihan jam kerja di atas 150 jam (Lembur)">Lembur</th>
   </tr></thead><tbody>`;
 
   staffList.forEach((st, idx) => {
-    let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
+    const metrics = getMonthlyStaffMetrics(st, state.month, grid);
+    const cumBal = getCumulativeLeaveBalance(st, state.month, false);
+    const saldoVal = cumBal.savingsBalance;
+    const saldoLabel = saldoVal > 0 ? `+${saldoVal}` : `${saldoVal}`;
+    const saldoCls = saldoVal > 0
+      ? "bg-emerald-100 text-emerald-900 font-bold"
+      : (saldoVal < 0 ? "bg-rose-100 text-rose-900 font-bold" : "text-slate-600 font-semibold");
+    const jamCls = metrics.totalHours < 150
+      ? "bg-amber-100 text-amber-900 font-bold"
+      : "text-sky-900 font-bold";
+
     html += `<tr class="hover:bg-slate-50 bg-white">
       <td class="border border-slate-200 px-2 py-1.5 text-center sticky-col-1 bg-white">${idx + 1}</td>
       <td class="border border-slate-200 px-2.5 py-1.5 font-medium sticky-col-2 bg-white whitespace-nowrap">${escapeHtml(st.name)}</td>`;
 
     days.forEach(d => {
       const cell = grid[`${st.id}|${d.iso}`] || { code: "", pos: "", note: "" };
-      const normCode = String(cell.code || "").trim().toUpperCase();
-      if (normCode === "P") cP++;
-      else if (normCode === "S") cS++;
-      else if (normCode === "M") cM++;
-      else if (normCode === "L") cL++;
-      if (ABSENCE_CODES.includes(normCode)) cAbs++;
-
       const displayVal = mode === "bagian" ? (cell.pos || cell.code) : cell.code;
       const badgeStyle = getCodeBadgeClass(cell.code, mode === "bagian");
       const hasNote = Boolean(cell.note);
@@ -1373,11 +1380,15 @@ function renderMatrix() {
       </td>`;
     });
 
-    html += `<td class="border border-slate-200 px-2 py-1 text-center font-semibold">${cP}</td>
-      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${cS}</td>
-      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${cM}</td>
-      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${cL}</td>
-      <td class="border border-slate-200 px-2 py-1 text-center font-bold text-purple-800 bg-purple-50/60">${cAbs}</td>
+    html += `<td class="border border-slate-200 px-2 py-1 text-center font-semibold">${metrics.cP}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${metrics.cS}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${metrics.cM}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-semibold">${metrics.cL}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-semibold bg-[#f7f9f4] text-[#2f3a22]" title="Blok MM: ${metrics.mmBlocks}, Tgl Merah: ${metrics.redDatesCount}">${metrics.hakL}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center ${saldoCls}" title="${saldoVal > 0 ? "Tabungan L" : (saldoVal < 0 ? "Hutang L" : "Jatah L habis pas")}">${saldoLabel}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-bold text-purple-800 bg-purple-50/60">${metrics.cAbs}</td>
+      <td class="border border-slate-200 px-2 py-1 text-center ${jamCls}" title="Target minimal 150 jam/bulan">${metrics.totalHours}j</td>
+      <td class="border border-slate-200 px-2 py-1 text-center font-bold ${metrics.overtimeHours > 0 ? "text-rose-800 bg-rose-50" : "text-slate-400"}">${metrics.overtimeHours > 0 ? "+" + metrics.overtimeHours + "j" : "0"}</td>
     </tr>`;
   });
 
@@ -1394,7 +1405,7 @@ function renderMatrix() {
         ${pCount}
       </td>`;
     });
-    html += `<td colspan="5" class="border border-slate-200 px-2 py-1 text-center text-[11px] text-slate-600">Min ideal: Sen-Jum ${state.quota.minPagiWeekday}, Sab ${state.quota.minPagiSat}, Lbr ${state.quota.minOther}</td></tr>`;
+    html += `<td colspan="9" class="border border-slate-200 px-2 py-1 text-center text-[11px] text-slate-600">Min Pagi: Sen-Jum ${state.quota.minPagiWeekday}, Sab ${state.quota.minPagiSat}, Lbr ${state.quota.minOther} | Target Jam: 150j/bln</td></tr>`;
   }
 
   html += `</tbody></table>`;
@@ -1429,11 +1440,12 @@ function renderPerPosMatrix(days, grid, container) {
 }
 
 function getCodeBadgeClass(code, isPosView) {
+  const norm = normalizeShiftCode(code);
   if (isPosView) return "bg-slate-100 text-slate-800";
-  if (code === "P") return "bg-sky-100 text-sky-900";
-  if (code === "S") return "bg-amber-100 text-amber-900";
-  if (code === "M") return "bg-indigo-100 text-indigo-900";
-  if (code === "L") return "bg-emerald-50 text-emerald-700";
+  if (norm === "P") return "bg-sky-100 text-sky-900";
+  if (norm === "S") return "bg-amber-100 text-amber-900";
+  if (norm === "M") return "bg-indigo-100 text-indigo-900";
+  if (norm === "L") return "bg-emerald-50 text-emerald-700";
   if (code === "B") return "bg-purple-100 text-purple-900";
   if (ABSENCE_CODES.includes(code)) return "bg-rose-100 text-rose-900";
   return "bg-slate-100 text-slate-700";
@@ -1449,11 +1461,7 @@ function openCellModal(staffId, iso) {
     const st = state.staff.find(s => s.id === staffId);
     const { grid } = computeMonthMatrix();
     const cell = grid[`${staffId}|${iso}`];
-    alert(`${st?.name || ""} (${iso})
-Shift: ${cell?.code || "-"} | Pos: ${cell?.pos || "-"}
-Keterangan: ${cell?.note || "-"}
-
-Login email Admin untuk mengedit jadwal.`);
+    alert(`${st?.name || ""} (${iso})\nShift: ${cell?.code || "-"} | Pos: ${cell?.pos || "-"}\nKeterangan: ${cell?.note || "-"}\n\nLogin email Admin untuk mengedit jadwal.`);
     return;
   }
 
@@ -1473,8 +1481,6 @@ Login email Admin untuk mengedit jadwal.`);
   const curCode = cell.code || "";
   const isStaffWorking = ["P", "S", "M", "B"].includes(curCode);
 
-  // Jika staf yang diedit sedang dinas (P/S/M/B), prioritaskan rekan yang Libur (L) atau berbeda shift;
-  // Jika staf yang diedit sedang Libur (L)/Absen, prioritaskan rekan yang sedang dinas (P/S/M/B) agar jelas siapa yang dinas pada tanggal tsb.
   const candidates = state.staff
     .filter(s => s.id !== staffId)
     .map(s => {
@@ -1485,7 +1491,7 @@ Login email Admin untuk mengedit jadwal.`);
         if (pCode === "L") rank = 0;
         else if (pWorking && pCode !== curCode) rank = 1;
         else if (pWorking) rank = 2;
-        else rank = 3; // sedang absen (CT/SKT/DL/IZN/IB/DLL)
+        else rank = 3;
       } else {
         if (pWorking) rank = 0;
         else if (pCode === "L") rank = 1;
@@ -1502,7 +1508,6 @@ Login email Admin untuk mengedit jadwal.`);
   updateSwapPreviewHint();
   openModal("cellModal");
 }
-
 
 function updateSwapPreviewHint() {
   const hint = document.getElementById("swapPreviewHint");
@@ -1554,15 +1559,17 @@ function saveSingleCellEdit() {
     (isAbsence ? (ABSENCE_LABELS[code] || code) : "")
   );
 
-  // Simpan override utama terlebih dahulu
+  const existingMainOv = state.overrides[`${state.month}|${staffId}|${iso}`] || {};
   state.overrides[`${state.month}|${staffId}|${iso}`] = {
     code: code,
     note: mainNote,
-    pos: (isAbsence || code === "L") ? "" : pos
+    pos: (isAbsence || code === "L") ? "" : pos,
+    leaveDelta: existingMainOv.leaveDelta || 0
   };
 
   if (swapMode && partnerId && partnerId !== staffId) {
     const partnerCell = grid[`${partnerId}|${iso}`] || { code: "L", pos: "", note: "" };
+    const existingPartnerOv = state.overrides[`${state.month}|${partnerId}|${iso}`] || {};
     if (swapMode === "TUKAR") {
       const targetMainCode = (isAbsence && !["P", "S", "M", "B"].includes(partnerCell.code))
         ? code
@@ -1575,19 +1582,21 @@ function saveSingleCellEdit() {
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
         code: targetPartnerCode,
         note: note ? `Tukar dengan ${staffLabel} (${note})` : `Tukar dengan ${staffLabel}`,
-        pos: (isAbsence && ["P", "S", "M", "B"].includes(curCell.code)) ? (curCell.pos || "") : ""
+        pos: (isAbsence && ["P", "S", "M", "B"].includes(curCell.code)) ? (curCell.pos || "") : "",
+        leaveDelta: existingPartnerOv.leaveDelta || 0
       };
     } else if (swapMode === "GANTI") {
-      // Staf utama tetap berstatus `code` (mis. CT, SKT, IZN, L), sedangkan partner menggantikan dinas
       const shiftToCover = ["P", "S", "M", "B"].includes(curCell.code) ? curCell.code : "P";
       const coveredPos = (["P", "S", "M", "B"].includes(curCell.code) && curCell.pos && !["L", ...ABSENCE_CODES].includes(curCell.pos))
         ? curCell.pos
         : "";
 
+      state.overrides[`${state.month}|${staffId}|${iso}`].leaveDelta = -1;
       state.overrides[`${state.month}|${partnerId}|${iso}`] = {
         code: shiftToCover,
         note: note ? `Gantikan ${staffLabel} (${note})` : `Gantikan ${staffLabel}`,
-        pos: coveredPos
+        pos: coveredPos,
+        leaveDelta: 1
       };
     }
   }
@@ -1861,10 +1870,6 @@ function renderHandoverRekap() {
   container.innerHTML = html;
 }
 
-
-// ============================================================================
-// EDIT & HAPUS HANDOVER SHIFT (BISA DIAKSES SEMUA ATLM / VIEWER & ADMIN)
-// ============================================================================
 let editingHandoverId = null;
 
 function editHandoverEntry(id) {
@@ -1957,21 +1962,14 @@ function handleExcelUpload(e) {
 function exportScheduleExcel() {
   const { days, grid } = computeMonthMatrix();
   const rows = [];
-  const header = ["NO", "NAMA", ...days.map(d => `${d.dayLetters} (${d.day})`), "P", "S", "M", "L", "ABS"];
+  const header = ["NO", "NAMA", ...days.map(d => `${d.dayLetters} (${d.day})`), "P", "S", "M", "L", "HAK L", "SALDO L", "ABS", "JAM AKTUAL", "LEMBUR (>150J)"];
   rows.push(header);
 
   state.staff.forEach((st, idx) => {
-    let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
-    const dayVals = days.map(d => {
-      const c = grid[`${st.id}|${d.iso}`]?.code || "";
-      if (c === "P") cP++;
-      else if (c === "S") cS++;
-      else if (c === "M") cM++;
-      else if (c === "L") cL++;
-      if (ABSENCE_CODES.includes(c)) cAbs++;
-      return c;
-    });
-    rows.push([idx + 1, st.name, ...dayVals, cP, cS, cM, cL, cAbs]);
+    const mMetrics = getMonthlyStaffMetrics(st, state.month, grid);
+    const cumBal = getCumulativeLeaveBalance(st, state.month, false);
+    const dayVals = days.map(d => grid[`${st.id}|${d.iso}`]?.code || "");
+    rows.push([idx + 1, st.name, ...dayVals, mMetrics.cP, mMetrics.cS, mMetrics.cM, mMetrics.cL, mMetrics.hakL, cumBal.savingsBalance, mMetrics.cAbs, mMetrics.totalHours, mMetrics.overtimeHours]);
   });
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -2077,60 +2075,237 @@ function escapeHtml(str) {
     .replaceAll('"', "&quot;");
 }
 
-
 // ============================================================================
-// TAB 5: CEK JADWAL, POS BAGIAN, JATAH/TABUNGAN LIBUR & CUTI PER NAMA STAF
+// PERHITUNGAN JAM KERJA AKTUAL, LEMBUR (>150 JAM), HAK L, TABUNGAN & HUTANG L
 // ============================================================================
-function getCumulativeLeaveBalance(staff, targetMonth) {
-  const months = Object.keys(state.overrides || {})
-    .map(k => k.split("|")[0])
-    .filter(ym => /^\d{4}-\d{2}$/.test(ym) && ym <= targetMonth);
-  months.push("2026-12", targetMonth);
-  const uniqueMonths = Array.from(new Set(months)).sort();
+function getShiftWorkHours(staff, code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!["P", "S", "M", "B"].includes(c)) return 0;
+  if (staff.group === "TETAP") return 8.5;
+  if (staff.group === "NONSHIFT" || staff.group === "MIKRO_TETAP") return 7;
+  if (c === "M") return 10;
+  return 7;
+}
 
-  const [ty, tm] = targetMonth.split("-").map(Number);
-  const targetEndIso = `${ty}-${String(tm).padStart(2, "0")}-${String(new Date(ty, tm, 0).getDate()).padStart(2, "0")}`;
+function getMonthRedDatesCount(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  const lastD = new Date(y, m, 0).getDate();
+  let count = 0;
+  for (let d = 1; d <= lastD; d++) {
+    const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    if ((state.holidays || []).includes(iso)) {
+      count++;
+    }
+  }
+  return count;
+}
 
-  let totalEntitlement = 0;
-  let totalLiburUsed = 0;
-  let totalCutiDays = 0;
-
-  uniqueMonths.forEach(ym => {
-    const [y, m] = ym.split("-").map(Number);
-    const lastD = new Date(y, m, 0).getDate();
-    for (let d = 1; d <= lastD; d++) {
-      const dt = new Date(y, m - 1, d);
-      const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      if (iso > targetEndIso) break;
-      const dow = dt.getDay();
-      const isHoliday = dow === 0 || (state.holidays || []).includes(iso);
-      const dayInfo = { day: d, iso, dow, dayLetters: ["M", "S", "S", "R", "K", "J", "S"][dow], isHoliday };
-
-      const refDate = new Date(2026, 11, 1);
-      const diffDays = Math.round((dt - refDate) / 86400000);
-
-      const eff = getEffectiveCellBase(staff, dayInfo, diffDays, ym);
-      const code = eff.code;
-
-      if (staff.group === "TETAP") {
-        if (isHoliday || dow === 6) totalEntitlement += 1;
-      } else if (staff.group === "NONSHIFT" || staff.group.startsWith("MIKRO")) {
-        if (isHoliday) totalEntitlement += 1;
+function countMMBlocksInMonth(codesArr) {
+  let blocks = 0;
+  let i = 0;
+  while (i < codesArr.length) {
+    if (codesArr[i] === "M") {
+      if (i + 1 < codesArr.length && codesArr[i + 1] === "M") {
+        blocks += 1;
+        i += 2;
       } else {
-        totalEntitlement += 0.25;
+        blocks += 0.5;
+        i += 1;
       }
+    } else {
+      i += 1;
+    }
+  }
+  return blocks;
+}
 
-      if (code === "L") totalLiburUsed += 1;
-      if (code === "CT") totalCutiDays += 1;
+function getMonthlyStaffMetrics(staff, ym, monthGridOpt) {
+  const days = getDaysInMonth(ym);
+  const [y, m] = ym.split("-").map(Number);
+  const refDate = new Date(2026, 11, 1);
+
+  let totalHours = 0;
+  let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0, cCuti = 0;
+  let leaveDeltaSum = 0;
+  const dailyCodes = [];
+
+  days.forEach(d => {
+    const curDate = new Date(y, m - 1, d.day);
+    const diffDays = Math.round((curDate - refDate) / 86400000);
+    const cell = monthGridOpt
+      ? (monthGridOpt[`${staff.id}|${d.iso}`] || getEffectiveCellBase(staff, d, diffDays, ym))
+      : getEffectiveCellBase(staff, d, diffDays, ym);
+    const code = normalizeShiftCode(cell.code);
+    dailyCodes.push(code);
+
+    if (code === "P") cP++;
+    else if (code === "S") cS++;
+    else if (code === "M") cM++;
+    else if (code === "L") cL++;
+    if (ABSENCE_CODES.includes(code)) cAbs++;
+    if (code === "CT") cCuti++;
+
+    totalHours += getShiftWorkHours(staff, code);
+
+    const ov = state.overrides ? state.overrides[`${ym}|${staff.id}|${d.iso}`] : null;
+    if (ov && typeof ov.leaveDelta === "number") {
+      leaveDeltaSum += ov.leaveDelta;
     }
   });
 
-  const roundedEntitlement = Math.round(totalEntitlement * 10) / 10;
-  const savingsBalance = Math.round((roundedEntitlement - totalLiburUsed) * 10) / 10;
+  const redDatesCount = getMonthRedDatesCount(ym);
+  let hakL = 0;
+  let mmBlocks = 0;
+
+  if (staff.group === "TETAP") {
+    hakL = days.filter(d => d.isHoliday || d.dow === 6).length;
+  } else if (staff.group === "NONSHIFT" || staff.group.startsWith("MIKRO")) {
+    hakL = days.filter(d => d.isHoliday).length;
+  } else {
+    mmBlocks = countMMBlocksInMonth(dailyCodes);
+    hakL = Math.round(((2 * mmBlocks) + redDatesCount) * 10) / 10;
+  }
+
+  const roundedHours = Math.round(totalHours * 10) / 10;
+  const overtimeHours = Math.max(0, Math.round((roundedHours - 150) * 10) / 10);
+  const under150Hours = Math.max(0, Math.round((150 - roundedHours) * 10) / 10);
+  const netMonthL = Math.round((hakL + leaveDeltaSum - cL) * 10) / 10;
+
   return {
-    entitlement: roundedEntitlement,
+    cP, cS, cM, cL, cAbs, cCuti,
+    mmBlocks,
+    redDatesCount,
+    hakL,
+    leaveDeltaSum,
+    netMonthL,
+    totalHours: roundedHours,
+    overtimeHours,
+    under150Hours
+  };
+}
+
+// ============================================================================
+// AUTO-OPTIMASI PENEMPATAN LIBUR (L) AGAR TABUNGAN L HABIS TANPA LANGGAR KUOTA MINIMAL
+// ============================================================================
+function autoOptimizeMonthLeave() {
+  if (currentUser.role !== "admin") {
+    alert("Fitur ini khusus untuk Admin.");
+    return;
+  }
+  const days = getDaysInMonth(state.month);
+  const [y, m] = state.month.split("-").map(Number);
+  const refDate = new Date(2026, 11, 1);
+
+  const tempCode = {};
+  state.staff.forEach(st => {
+    days.forEach(d => {
+      const diffDays = Math.round((new Date(y, m - 1, d.day) - refDate) / 86400000);
+      tempCode[`${st.id}|${d.iso}`] = getEffectiveCellBase(st, d, diffDays, state.month).code;
+    });
+  });
+
+  const countShiftOnDay = (iso, shiftCode) => {
+    return state.staff.filter(s => !s.group.startsWith("MIKRO") && tempCode[`${s.id}|${iso}`] === shiftCode).length;
+  };
+
+  let assignedExtraL = 0;
+
+  const rotasiStaff = state.staff.filter(s => s.group === "ROTASI");
+  rotasiStaff.forEach(st => {
+    const prevBal = getCumulativeLeaveBalance(st, state.month, true);
+    const curMetrics = getMonthlyStaffMetrics(st, state.month);
+    let sisaHakL = Math.round((prevBal.priorSavings + curMetrics.hakL + curMetrics.leaveDeltaSum - curMetrics.cL) * 10) / 10;
+
+    if (sisaHakL < 1) return;
+
+    const candidateDays = days
+      .map((d, idx) => ({ d, idx }))
+      .filter(({ d }) => {
+        const key = `${state.month}|${st.id}|${d.iso}`;
+        const ov = state.overrides[key];
+        if (ov && (ABSENCE_CODES.includes(ov.code) || ov.code === "L")) return false;
+        const c = tempCode[`${st.id}|${d.iso}`];
+        return c === "P" || c === "S";
+      })
+      .sort((a, b) => {
+        const minA = a.d.isHoliday ? state.quota.minOther : (a.d.dow === 6 ? state.quota.minPagiSat : state.quota.minPagiWeekday);
+        const minB = b.d.isHoliday ? state.quota.minOther : (b.d.dow === 6 ? state.quota.minPagiSat : state.quota.minPagiWeekday);
+        const surpA = countShiftOnDay(a.d.iso, "P") - minA;
+        const surpB = countShiftOnDay(b.d.iso, "P") - minB;
+        return surpB - surpA;
+      });
+
+    for (const { d } of candidateDays) {
+      if (sisaHakL < 1) break;
+      const curC = tempCode[`${st.id}|${d.iso}`];
+      const minPagi = d.isHoliday ? state.quota.minOther : (d.dow === 6 ? state.quota.minPagiSat : state.quota.minPagiWeekday);
+      const minOther = state.quota.minOther || 5;
+
+      let canConvert = false;
+      if (curC === "P" && countShiftOnDay(d.iso, "P") > minPagi) {
+        canConvert = true;
+      } else if (curC === "S" && countShiftOnDay(d.iso, "S") > minOther) {
+        canConvert = true;
+      }
+
+      if (canConvert) {
+        tempCode[`${st.id}|${d.iso}`] = "L";
+        state.overrides[`${state.month}|${st.id}|${d.iso}`] = {
+          code: "L",
+          note: "Alokasi jatah libur bulanan / tanggal merah",
+          pos: "",
+          leaveDelta: (state.overrides[`${state.month}|${st.id}|${d.iso}`]?.leaveDelta || 0)
+        };
+        sisaHakL -= 1;
+        assignedExtraL += 1;
+      }
+    }
+  });
+
+  state.overrides = Object.assign({}, state.overrides);
+  persistLocal();
+  renderAll();
+  alert(`Optimasi jatah libur selesai: ${assignedExtraL} hari L berhasil dialokasikan tanpa melanggar kuota minimal. Sisa jatah L yang tidak memungkinkan otomatis tersimpan sebagai Tabungan L.`);
+}
+
+function getCumulativeLeaveBalance(staff, targetMonth, excludeTargetMonth = false) {
+  const startYm = "2026-12";
+  const allMonths = [];
+  let [cy, cm] = startYm.split("-").map(Number);
+  const [ty, tm] = targetMonth.split("-").map(Number);
+  while (cy < ty || (cy === ty && cm <= tm)) {
+    const ymStr = `${cy}-${String(cm).padStart(2, "0")}`;
+    if (!excludeTargetMonth || ymStr < targetMonth) {
+      allMonths.push(ymStr);
+    }
+    cm += 1;
+    if (cm > 12) {
+      cm = 1;
+      cy += 1;
+    }
+  }
+
+  let runningBalance = 0;
+  let totalEntitlement = 0;
+  let totalLiburUsed = 0;
+  let totalDelta = 0;
+  let totalCutiDays = 0;
+
+  allMonths.forEach(ym => {
+    const mMetrics = getMonthlyStaffMetrics(staff, ym);
+    totalEntitlement += mMetrics.hakL;
+    totalLiburUsed += mMetrics.cL;
+    totalDelta += mMetrics.leaveDeltaSum;
+    totalCutiDays += mMetrics.cCuti;
+    runningBalance = Math.round((runningBalance + mMetrics.hakL + mMetrics.leaveDeltaSum - mMetrics.cL) * 10) / 10;
+  });
+
+  return {
+    priorSavings: runningBalance,
+    entitlement: Math.round(totalEntitlement * 10) / 10,
     liburUsed: totalLiburUsed,
-    savingsBalance,
+    leaveDelta: Math.round(totalDelta * 10) / 10,
+    savingsBalance: runningBalance,
     cutiDays: totalCutiDays
   };
 }
@@ -2189,7 +2364,7 @@ function renderStaffPersonalView() {
 
   days.forEach(d => {
     const cell = grid[`${staff.id}|${d.iso}`] || { code: "-", pos: "", note: "" };
-    const normCode = String(cell.code || "").trim().toUpperCase();
+    const normCode = normalizeShiftCode(cell.code);
     if (normCode === "P") cP++;
     else if (normCode === "S") cS++;
     else if (normCode === "M") cM++;
@@ -2201,19 +2376,19 @@ function renderStaffPersonalView() {
       posCounts[cell.pos] = (posCounts[cell.pos] || 0) + 1;
     }
 
-    const statusLabel = cell.code === "P" ? "Dinas Pagi"
-      : cell.code === "S" ? "Dinas Siang"
-      : cell.code === "M" ? "Dinas Malam"
-      : cell.code === "L" ? "Libur"
-      : cell.code === "B" ? "Bintang / Cadangan"
-      : (ABSENCE_LABELS[cell.code] || cell.code);
+    const statusLabel = normCode === "P" ? "Dinas Pagi"
+      : normCode === "S" ? "Dinas Siang"
+      : normCode === "M" ? "Dinas Malam"
+      : normCode === "L" ? "Libur"
+      : normCode === "B" ? "Bintang / Cadangan"
+      : (ABSENCE_LABELS[normCode] || normCode);
 
     dailyRows.push({
       iso: d.iso,
       day: d.day,
       dayLetters: d.dayLetters,
       isHoliday: d.isHoliday,
-      code: cell.code,
+      code: normCode,
       statusLabel,
       pos: cell.pos || "-",
       note: cell.note || "-"
@@ -2221,6 +2396,7 @@ function renderStaffPersonalView() {
   });
 
   const liburBal = getCumulativeLeaveBalance(staff, state.month);
+  const mMetrics = getMonthlyStaffMetrics(staff, state.month, grid);
   const posSummaryHtml = Object.keys(posCounts).length
     ? Object.entries(posCounts)
         .sort((a, b) => b[1] - a[1])
@@ -2238,27 +2414,31 @@ function renderStaffPersonalView() {
   let html = `
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
       <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-        <div class="text-slate-500 font-medium">Rekap Dinas Bulan ${escapeHtml(state.month)}</div>
-        <div class="text-lg font-bold text-slate-900 mt-1">P:${cP} • S:${cS} • M:${cM}</div>
-        <div class="text-[11px] text-slate-500 mt-0.5">Total hari kerja shift/pos aktif</div>
+        <div class="text-slate-500 font-medium">Total Jam Kerja Aktual (${escapeHtml(state.month)})</div>
+        <div class="text-lg font-bold ${mMetrics.totalHours < 150 ? "text-amber-700" : "text-slate-900"} mt-1">${mMetrics.totalHours} Jam <span class="text-xs font-normal text-slate-500">(Min 150j)</span></div>
+        <div class="text-[11px] mt-0.5 ${mMetrics.overtimeHours > 0 ? "text-rose-700 font-semibold" : "text-slate-500"}">
+          P:${cP} (7j) • S:${cS} (7j) • M:${cM} (10j) • Lembur: <b>+${mMetrics.overtimeHours} jam</b>
+        </div>
       </div>
 
       <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-        <div class="text-slate-500 font-medium">Jatah &amp; Tabungan Libur</div>
-        <div class="text-lg font-bold text-emerald-700 mt-1">Libur Bln Ini: ${cL} hr</div>
-        <div class="text-[11px] text-slate-600 mt-0.5">Akumulasi s/d ${escapeHtml(state.month)}: Hak ±<b>${liburBal.entitlement}</b> • Terpakai <b>${liburBal.liburUsed}</b> • Tabungan: <b>${liburBal.savingsBalance >= 0 ? "+" : ""}${liburBal.savingsBalance}</b></div>
+        <div class="text-slate-500 font-medium">Hak L &amp; Saldo (Tabungan / Hutang L)</div>
+        <div class="text-lg font-bold ${liburBal.savingsBalance < 0 ? "text-rose-700" : "text-emerald-700"} mt-1">
+          ${liburBal.savingsBalance > 0 ? `Tabungan: +${liburBal.savingsBalance} hr` : (liburBal.savingsBalance < 0 ? `Hutang L: ${liburBal.savingsBalance} hr` : "Saldo L: 0 (Habis Pas)")}
+        </div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Hak Bln Ini: <b>${mMetrics.hakL} hr</b> (${mMetrics.mmBlocks}x MM + ${mMetrics.redDatesCount} tgl merah) • Terpakai: <b>${cL} hr</b></div>
       </div>
 
       <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-        <div class="text-slate-500 font-medium">Jumlah Cuti Bulan Ini (CT)</div>
-        <div class="text-lg font-bold text-rose-700 mt-1">${cCuti} Hari</div>
-        <div class="text-[11px] text-slate-600 mt-0.5">Total ketidakhadiran (CT/SKT/DL/IZN/IB/DLL): <b>${cAbs} hari</b></div>
+        <div class="text-slate-500 font-medium">Absen di Luar Jatah L (CT/SKT/DL/IZN/IB)</div>
+        <div class="text-lg font-bold text-rose-700 mt-1">Cuti: ${cCuti} Hari</div>
+        <div class="text-[11px] text-slate-600 mt-0.5">Total ketidakhadiran non-L: <b>${cAbs} hari</b> (tidak memotong jatah L)</div>
       </div>
 
       <div class="bg-white p-3.5 rounded-xl border border-slate-200">
-        <div class="text-slate-500 font-medium">Kelompok &amp; Nama Panggilan</div>
-        <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(staff.shortName || staff.name)}</div>
-        <div class="text-[11px] text-slate-600 mt-0.5">${escapeHtml(staff.group)} (Offset ${staff.offset || 0})</div>
+        <div class="text-slate-500 font-medium">Kelompok &amp; Jam Standar</div>
+        <div class="text-sm font-bold text-slate-900 mt-1">${escapeHtml(staff.shortName || staff.name)} — ${escapeHtml(staff.group)}</div>
+        <div class="text-[11px] text-slate-600 mt-0.5">${staff.group === "TETAP" ? "07.30–16.00 (8,5j), Sab/Min/Tgl Merah Libur" : (staff.group === "NONSHIFT" ? "07.00–14.00 (7j), Min/Tgl Merah Libur" : "Rotasi PPSSMMLL (P=7j, S=7j, M=10j)")}</div>
       </div>
     </div>
 
@@ -2299,7 +2479,6 @@ function renderStaffPersonalView() {
   html += `</tbody></table></div>`;
   container.innerHTML = html;
 }
-
 
 // ============================================================================
 // HOME DASHBOARD INTERAKTIF (JAM, KALENDER, NOTES PESANAN & REKAP HARIAN)
@@ -2498,7 +2677,6 @@ function applyHomeNoteToSchedule(noteId) {
     return;
   }
 
-  // Terapkan pada rentang tanggal yang berada pada bulan aktif atau seluruh tanggal valid
   const startDt = new Date(item.start + "T00:00:00");
   const endDt = new Date(item.end + "T00:00:00");
   if (isNaN(startDt.getTime()) || isNaN(endDt.getTime())) return;
@@ -2516,7 +2694,6 @@ function applyHomeNoteToSchedule(noteId) {
       };
       appliedCount++;
     } else {
-      // Untuk TUKAR / request shift, simpan catatan pada override sel yang ada
       const existingOv = state.overrides[key] || {};
       state.overrides[key] = {
         code: existingOv.code || "",
