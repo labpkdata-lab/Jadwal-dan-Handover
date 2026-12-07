@@ -1,44 +1,367 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Selamat Datang</title>
-    <style>
-        body {
-            font-family: system-ui, -apple-system, sans-serif;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            background-color: #f4f4f9;
-            color: #333;
-        }
-        .container {
-            text-align: center;
-            background: white;
-            padding: 2.5rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            max-width: 500px;
-            width: 90%;
-        }
-        h1 {
-            margin-top: 0;
-            color: #1a1a1a;
-        }
-        p {
-            line-height: 1.6;
-            color: #666;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jadwal &amp; Handover</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-    <div class="container">
-        <h1>Halo, Dunia!</h1>
-        <p>File <strong>index.html</strong> ini siap di-upload ke hosting atau server Anda.</p>
-    </div>
+<body class="flex min-h-screen bg-slate-100 text-slate-800 antialiased">
+  <div class="flex-1 flex flex-col">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Jadwal &amp; Handover</h1>
+          <p class="text-sm text-slate-500">Ringkasan jadwal tugas dan serah terima pekerjaan harian</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="btnResetData"
+            type="button"
+            class="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+          >
+            Reset Contoh Data
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-6 py-6 space-y-6">
+      <!-- Ringkasan -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Item</p>
+          <p id="statTotal" class="mt-1 text-2xl font-bold text-slate-900">0</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Jadwal</p>
+          <p id="statJadwal" class="mt-1 text-2xl font-bold text-blue-600">0</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+          <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Handover</p>
+          <p id="statHandover" class="mt-1 text-2xl font-bold text-emerald-600">0</p>
+        </div>
+      </section>
+
+      <!-- Form & Daftar -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Form Tambah Item -->
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
+          <h2 class="text-base font-semibold text-slate-900 mb-4">Tambah Jadwal / Handover</h2>
+          <form id="itemForm" class="space-y-4">
+            <div>
+              <label for="itemType" class="block text-sm font-medium text-slate-700 mb-1">Jenis</label>
+              <select
+                id="itemType"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="Jadwal">Jadwal</option>
+                <option value="Handover">Handover</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="itemTitle" class="block text-sm font-medium text-slate-700 mb-1">Judul / Aktivitas</label>
+              <input
+                id="itemTitle"
+                type="text"
+                required
+                placeholder="Contoh: Serah terima shift sore"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              <div>
+                <label for="itemPic" class="block text-sm font-medium text-slate-700 mb-1">PIC / Penanggung Jawab</label>
+                <input
+                  id="itemPic"
+                  type="text"
+                  required
+                  placeholder="Contoh: Tim Operasional"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label for="itemTime" class="block text-sm font-medium text-slate-700 mb-1">Waktu / Target</label>
+                <input
+                  id="itemTime"
+                  type="text"
+                  required
+                  placeholder="Contoh: 14:00 WIB"
+                  class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="itemNotes" class="block text-sm font-medium text-slate-700 mb-1">Catatan</label>
+              <textarea
+                id="itemNotes"
+                rows="3"
+                placeholder="Detail status, link, atau catatan penting..."
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              ></textarea>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition cursor-pointer"
+            >
+              Simpan Item
+            </button>
+          </form>
+        </div>
+
+        <!-- Daftar Item -->
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <h2 class="text-base font-semibold text-slate-900">Daftar Aktivitas</h2>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                data-filter="ALL"
+                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white cursor-pointer"
+              >
+                Semua
+              </button>
+              <button
+                type="button"
+                data-filter="Jadwal"
+                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                Jadwal
+              </button>
+              <button
+                type="button"
+                data-filter="Handover"
+                class="filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                Handover
+              </button>
+            </div>
+          </div>
+
+          <div id="itemList" class="space-y-3"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'jadwal_handover_items_v1';
+
+    const DEFAULT_ITEMS = [
+      {
+        id: 'seed-1',
+        type: 'Jadwal',
+        title: 'Briefing & Pengecekan Rutin Harian',
+        pic: 'Koordinator Shift',
+        time: '08:30 WIB',
+        notes: 'Cek antrean tugas, status layanan, dan prioritas hari ini.',
+        done: false
+      },
+      {
+        id: 'seed-2',
+        type: 'Handover',
+        title: 'Handover Laporan & Tindak Lanjut Tugas',
+        pic: 'PIC Pagi ke PIC Siang',
+        time: '14:00 WIB',
+        notes: 'Pastikan seluruh catatan kendala dan item berjalan sudah diteruskan.',
+        done: false
+      },
+      {
+        id: 'seed-3',
+        type: 'Jadwal',
+        title: 'Rekap Penutupan & Arsip Harian',
+        pic: 'Admin Data',
+        time: '17:00 WIB',
+        notes: 'Finalisasi rekap jadwal dan handover sebelum tutup hari.',
+        done: false
+      }
+    ];
+
+    let items = [];
+    let activeFilter = 'ALL';
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          items = [...DEFAULT_ITEMS];
+          saveItems();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        items = Array.isArray(parsed) ? parsed : [...DEFAULT_ITEMS];
+      } catch (err) {
+        items = [...DEFAULT_ITEMS];
+      }
+    }
+
+    function saveItems() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (err) {
+        // Abaikan jika penyimpanan browser dibatasi
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = String(items.length);
+      document.getElementById('statJadwal').textContent = String(
+        items.filter((item) => item.type === 'Jadwal').length
+      );
+      document.getElementById('statHandover').textContent = String(
+        items.filter((item) => item.type === 'Handover').length
+      );
+    }
+
+    function updateFilterButtons() {
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isSelected = btn.dataset.filter === activeFilter;
+        btn.className = isSelected
+          ? 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white cursor-pointer'
+          : 'filter-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+      });
+    }
+
+    function renderItems() {
+      updateStats();
+      updateFilterButtons();
+
+      const container = document.getElementById('itemList');
+      const filtered =
+        activeFilter === 'ALL' ? items : items.filter((item) => item.type === activeFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Belum ada data untuk filter ini. Tambahkan item baru di formulir sebelah kiri.</div>';
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((item) => {
+          const badgeClass =
+            item.type === 'Handover'
+              ? 'bg-emerald-100 text-emerald-700'
+              : 'bg-blue-100 text-blue-700';
+          const titleClass = item.done ? 'line-through text-slate-400' : 'text-slate-900';
+
+          return `
+            <article class="rounded-lg border border-slate-200 p-4 hover:border-slate-300 transition bg-white">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
+                      ${escapeHtml(item.type)}
+                    </span>
+                    <span class="text-xs font-medium text-slate-500">${escapeHtml(item.time)}</span>
+                    <span class="text-xs text-slate-400">•</span>
+                    <span class="text-xs font-medium text-slate-600">${escapeHtml(item.pic)}</span>
+                  </div>
+                  <h3 class="text-sm font-semibold ${titleClass}">${escapeHtml(item.title)}</h3>
+                  ${
+                    item.notes
+                      ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.notes)}</p>`
+                      : ''
+                  }
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    data-action="toggle"
+                    data-id="${escapeHtml(item.id)}"
+                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    ${item.done ? 'Buka Kembali' : 'Selesai'}
+                  </button>
+                  <button
+                    type="button"
+                    data-action="delete"
+                    data-id="${escapeHtml(item.id)}"
+                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    document.getElementById('itemForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const type = document.getElementById('itemType').value;
+      const title = document.getElementById('itemTitle').value.trim();
+      const pic = document.getElementById('itemPic').value.trim();
+      const time = document.getElementById('itemTime').value.trim();
+      const notes = document.getElementById('itemNotes').value.trim();
+
+      if (!title || !pic || !time) return;
+
+      items.unshift({
+        id: 'item-' + Date.now(),
+        type,
+        title,
+        pic,
+        time,
+        notes,
+        done: false
+      });
+
+      saveItems();
+      renderItems();
+      e.target.reset();
+    });
+
+    document.getElementById('itemList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+
+      const { action, id } = btn.dataset;
+      if (action === 'toggle') {
+        items = items.map((item) =>
+          item.id === id ? { ...item, done: !item.done } : item
+        );
+      } else if (action === 'delete') {
+        items = items.filter((item) => item.id !== id);
+      }
+
+      saveItems();
+      renderItems();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        renderItems();
+      });
+    });
+
+    document.getElementById('btnResetData').addEventListener('click', () => {
+      items = [...DEFAULT_ITEMS];
+      saveItems();
+      renderItems();
+    });
+
+    loadItems();
+    renderItems();
+  </script>
 </body>
 </html>
