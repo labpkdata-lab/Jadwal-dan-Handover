@@ -542,7 +542,7 @@
       B: "Bintang (10.00-17.00)"
     };
     const DEFAULT_POS_CATALOG = {
-      SI: "Sampling IGD 1",
+      SI: "Sampling IGD1",
       SI2: "Sampling IGD 2",
       SP: "Sampling Poli 1",
       SP2: "Sampling Poli 2",
@@ -559,9 +559,9 @@
       NT2: "Non-Teknis 2",
       NT3: "Non-Teknis 3",
       NT4: "Non-Teknis 4",
-      LP1: "Pelayanan / Pos Jaga 1",
-      LP2: "Pelayanan / Pos Jaga 2",
-      LP3: "Pelayanan / Pos Jaga 3",
+      LP1: "Lab Pusat 1",
+      LP2: "Lab Pusat 2",
+      LP3: "Lab Pusat 3",
       LP4: "Pelayanan / Pos Jaga 4",
       OC: "Oncall"
     };
@@ -1457,15 +1457,15 @@
           const rina = findByRole("RINA_VALIDATOR");
           const siti = findByRole("SITI_VALIDATOR");
           const dayNum = Number(ds.slice(8, 10));
-          const isDays1To10NonWeekend = dayNum >= 1 && dayNum <= 10 && dObj.dow >= 1 && dObj.dow <= 5;
+          const isDays1To10 = dayNum >= 1 && dayNum <= 10;
 
-          if (isDays1To10NonWeekend) {
+          if (isDays1To10) {
+            if (rina) {
+              assignPreferredPos(rina, ["NT4", "NT2", "NT3", "NT"]);
+            }
             if (siti) {
               assignedPos[siti.staff.id] = "V";
               usedPos.add("V");
-            }
-            if (rina) {
-              assignPreferredPos(rina, ["NT4", "SR2", "PS", "K2", "H2"]);
             }
           } else if (rina) {
             assignedPos[rina.staff.id] = "V";
@@ -1486,23 +1486,27 @@
           else if (dObj && dObj.isSaturday) posPool = [...DEFAULT_POS_SAT];
           else posPool = [...DEFAULT_POS_WEEKDAY];
         } else if (shiftCode === "S") {
+          const isIdealS = active.length >= 5;
           if (isFullRedDay) {
-            posPool = ["SI", "SI2", "H", "K", "OC"];
-          } else if (active.length <= 4) {
-            posPool = ["SI", "SI2", "H", "K", "OC"];
+            posPool = isIdealS ? ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"] : ["SI", "H", "K", "LP1", "LP2", "OC"];
+          } else if (isIdealS) {
+            posPool = ["SI", "SI2", "SP", "SP2", "H", "K", "LP1", "LP2", "LP3", "OC"];
           } else {
-            posPool = ["SI", "SI2", "H", "K", "OC"];
+            posPool = ["SI", "SP", "H", "K", "LP1", "LP2", "OC"];
           }
         } else if (shiftCode === "M") {
+          const isIdealM = active.length >= 5;
           if (isFullRedDay) {
-            posPool = ["SI", "SI2", "H", "K", "OC"];
+            posPool = isIdealM ? ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"] : ["SI", "H", "K", "LP1", "LP2", "OC"];
+          } else if (isIdealM) {
+            posPool = ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"];
           } else if (active.length <= 3) {
-            posPool = ["SI", "H", "K", "OC"];
+            posPool = ["SI", "H", "K", "LP1", "LP2", "OC"];
           } else {
-            posPool = ["SI", "SI2", "H", "K", "OC"];
+            posPool = ["SI", "H", "K", "LP1", "LP2", "OC"];
           }
         } else {
-          posPool = ["SI", "SI2", "H", "K", "OC"];
+          posPool = ["SI", "SI2", "SP", "SP2", "H", "K", "LP1", "LP2", "LP3", "OC"];
         }
 
         const availablePool = posPool.filter(p => !usedPos.has(p));
