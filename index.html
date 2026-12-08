@@ -1265,6 +1265,14 @@
       const dt = parseDateUTC(ds);
       const dow = dt.getUTCDay();
       const hol = isHoliday(ds);
+      const dayNum = Number(ds.slice(8, 10));
+
+      if (staff.fixedRole === "SITI_VALIDATOR" && dayNum >= 1 && dayNum <= 10) {
+        if (dow === 0 || dow === 6) {
+          return { code: "L", note: "" };
+        }
+        return { code: "P", note: "" };
+      }
 
       if (staff.group === "TETAP") {
         if (dow === 0 || dow === 6 || hol) return { code: "L", note: "" };
@@ -1324,6 +1332,10 @@
       }
       const base = getBaseShiftCode(staff, ds, monthDays);
       const code = normalizeShiftCode(base.code);
+      const dayNumEff = Number(ds.slice(8, 10));
+      if (staff.fixedRole === "SITI_VALIDATOR" && dayNumEff >= 1 && dayNumEff <= 10 && code === "P") {
+        return { code: "P", note: base.note, posOverride: "", overtimeHours: cellOvertime, isManual: false };
+      }
 
       if (staff.group === "ROTASI" && code === "L") {
         const dt = parseDateUTC(ds);
@@ -1422,17 +1434,27 @@
           }
         });
 
-        if (shiftCode === "P" && dObj && dObj.isWeekdayWork) {
-          const findByRole = role => active.find(a => !assignedPos[a.staff.id] && a.staff.fixedRole === role);
-          const assignPreferredPos = (item, preferredList) => {
-            if (!item || assignedPos[item.staff.id]) return;
-            const chosen = preferredList.find(p => !usedPos.has(p));
-            if (chosen) {
-              assignedPos[item.staff.id] = chosen;
-              usedPos.add(chosen);
-            }
-          };
+        const dayNum = Number(ds.slice(8, 10));
+        const isDays1To10 = dayNum >= 1 && dayNum <= 10;
+        const findByRole = role => active.find(a => !assignedPos[a.staff.id] && a.staff.fixedRole === role);
+        const assignPreferredPos = (item, preferredList) => {
+          if (!item || assignedPos[item.staff.id]) return;
+          const chosen = preferredList.find(p => !usedPos.has(p));
+          if (chosen) {
+            assignedPos[item.staff.id] = chosen;
+            usedPos.add(chosen);
+          }
+        };
 
+        if (isDays1To10 && (shiftCode === "P" || shiftCode === "S")) {
+          const sitiActive = findByRole("SITI_VALIDATOR");
+          if (sitiActive) {
+            assignedPos[sitiActive.staff.id] = "V";
+            usedPos.add("V");
+          }
+        }
+
+        if (shiftCode === "P" && dObj && dObj.isWeekdayWork) {
           const eneng = findByRole("ALWAYS_NT");
           if (eneng) { assignedPos[eneng.staff.id] = "NT"; usedPos.add("NT"); }
 
@@ -1456,8 +1478,6 @@
 
           const rina = findByRole("RINA_VALIDATOR");
           const siti = findByRole("SITI_VALIDATOR");
-          const dayNum = Number(ds.slice(8, 10));
-          const isDays1To10 = dayNum >= 1 && dayNum <= 10;
 
           if (isDays1To10) {
             if (rina) {
@@ -1509,7 +1529,7 @@
           posPool = ["SI", "SI2", "SP", "SP2", "H", "K", "LP1", "LP2", "LP3", "OC"];
         }
 
-        const availablePool = posPool.filter(p => !usedPos.has(p));
+        const availablePool = posPool.filter(p => !usedPos.has(p) && !(isDays1To10 && p === "V"));
         const unassigned = active.filter(a => !assignedPos[a.staff.id]);
         const daySeed = Number(ds.slice(8, 10)) + (shiftCode === "S" ? 3 : shiftCode === "M" ? 7 : 0);
 
