@@ -31,6 +31,16 @@
         <p id="clockWIB" class="text-xs text-lime-200"></p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <!-- Mode Role Staf / SPV -->
+        <div class="flex items-center gap-1.5 bg-[#27311c] px-2.5 py-1 rounded border border-lime-800">
+          <span class="text-xs text-lime-200 font-medium">Mode:</span>
+          <select id="roleModeSelect" onchange="handleRoleModeChange()" class="bg-white text-slate-800 text-xs rounded px-2 py-1 font-semibold">
+            <option value="STAFF">Staf (Input Shift & Lembur)</option>
+            <option value="SPV">Admin / SPV (Approval)</option>
+          </select>
+          <select id="activeSpvHeaderSelect" onchange="handleActiveSpvChange()" class="hidden bg-amber-100 text-slate-900 text-xs rounded px-2 py-1 font-semibold"></select>
+        </div>
+
         <select id="monthSelect" class="bg-white text-slate-800 text-sm rounded px-2.5 py-1.5 font-medium"></select>
         <select id="yearSelect" class="bg-white text-slate-800 text-sm rounded px-2.5 py-1.5 font-medium"></select>
         <button onclick="window.print()" class="bg-amber-400 hover:bg-amber-300 text-slate-900 text-sm font-semibold px-3 py-1.5 rounded">
@@ -47,7 +57,9 @@
       <div class="max-w-7xl mx-auto px-4 flex flex-wrap gap-1 py-1.5">
         <button data-tab="home" onclick="switchTab('home')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">Home & Pesanan</button>
         <button data-tab="jadwal" onclick="switchTab('jadwal')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">1. Jadwal & Penempatan</button>
-        <button data-tab="lembur" onclick="switchTab('lembur')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">2. Jam Kerja & Lembur</button>
+        <button data-tab="lembur" onclick="switchTab('lembur')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">
+          2. Jam Kerja & Lembur <span id="pendingBadgeNav" class="hidden ml-1 bg-amber-400 text-slate-900 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
         <button data-tab="staf" onclick="switchTab('staf')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">3. Staf & Absen</button>
         <button data-tab="handover" onclick="switchTab('handover')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">4. HandOver Shift</button>
         <button data-tab="pengaturan" onclick="switchTab('pengaturan')" class="tab-btn px-3 py-1.5 rounded text-sm font-medium text-lime-100 hover:bg-lime-900">5. Pengaturan & Backup</button>
@@ -101,6 +113,7 @@
             <input id="searchStaffInput" oninput="renderScheduleTab()" type="text" placeholder="Cari nama staf atau pos..." class="border rounded px-2.5 py-1.5 text-sm" />
           </div>
           <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500 hidden sm:inline">Klik tanggal pada tabel untuk ubah shift / input lembur per shift</span>
             <button onclick="autoAllocateL()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded">
               Alokasi Otomatis Hak L
             </button>
@@ -121,11 +134,74 @@
 
     <!-- TAB 2: JAM KERJA & LEMBUR -->
     <section id="tab-lembur" class="tab-panel hidden space-y-4">
+      <!-- Ringkasan Kartu Jam Kerja & Lembur -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-xl shadow p-3.5 border-l-4 border-slate-600 print-card">
+          <div class="text-[11px] font-semibold uppercase text-slate-500">Total Jam Shift Reguler</div>
+          <div id="cardTotalReguler" class="text-lg font-bold text-slate-800 mt-1">0 jam 0 menit</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-3.5 border-l-4 border-amber-500 print-card">
+          <div class="text-[11px] font-semibold uppercase text-slate-500">Lembur Shift (Pending SPV)</div>
+          <div id="cardTotalPendingOt" class="text-lg font-bold text-amber-700 mt-1">0 jam 0 menit</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-3.5 border-l-4 border-emerald-600 print-card">
+          <div class="text-[11px] font-semibold uppercase text-slate-500">Lembur Shift (Approved SPV)</div>
+          <div id="cardTotalApprovedOt" class="text-lg font-bold text-emerald-700 mt-1">0 jam 0 menit</div>
+        </div>
+        <div class="bg-white rounded-xl shadow p-3.5 border-l-4 border-[#344126] print-card">
+          <div class="text-[11px] font-semibold uppercase text-slate-500">Grand Total Jam Kerja</div>
+          <div id="cardGrandTotal" class="text-lg font-bold text-[#344126] mt-1">0 jam 0 menit</div>
+        </div>
+      </div>
+
+      <!-- Tabel 2A: Daftar Pengajuan Lembur Per Shift & Approval SPV -->
       <div class="bg-white rounded-xl shadow p-4 print-card space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-bold text-base">Rekap Jam Kerja Aktual, Hak L, Saldo L & Jam Lembur</h2>
-            <p class="text-xs text-slate-500">P=7j, S=7j, M=10j, NS=7j (hari aktif), DL=7j; L/Cuti/Sakit/Izin=0j. Standar jam disesuaikan per kelompok.</p>
+            <h2 class="font-bold text-base">Pengajuan Kelebihan Jam Kerja / Lembur Per Shift & Approval SPV</h2>
+            <p class="text-xs text-slate-500">Hanya pengajuan berstatus <strong>Approved</strong> oleh SPV terdaftar yang diakumulasikan ke Total Jam Kerja.</p>
+          </div>
+          <div class="flex items-center gap-2 no-print">
+            <select id="otApprovalFilter" onchange="renderOvertimeTab()" class="border rounded px-2.5 py-1.5 text-xs">
+              <option value="ALL">Semua Status</option>
+              <option value="Pending">Pending Approval</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+            <button onclick="openQuickOtModal()" class="bg-[#344126] hover:bg-[#27311c] text-white text-xs font-semibold px-3 py-1.5 rounded">
+              + Input Lembur Per Shift
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table id="overtimeRequestsTable" class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-200 text-slate-800">
+                <th class="border p-2 text-left">Tanggal</th>
+                <th class="border p-2 text-left">Nama Staf</th>
+                <th class="border p-2">Shift</th>
+                <th class="border p-2">Jam Reguler</th>
+                <th class="border p-2">Input Lembur</th>
+                <th class="border p-2 text-left">Keterangan</th>
+                <th class="border p-2">Status</th>
+                <th class="border p-2">SPV / Approver</th>
+                <th class="border p-2">Lembur Diakui</th>
+                <th class="border p-2">Total Shift Ini</th>
+                <th class="border p-2 no-print">Aksi SPV</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabel 2B: Rekap Akumulasi Bulanan Per Staf -->
+      <div class="bg-white rounded-xl shadow p-4 print-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-base">Rekap Akumulasi Jam Kerja Reguler, Lembur Per Shift & Saldo L</h2>
+            <p class="text-xs text-slate-500">P=7j, S=7j, M=10j, NS=7j (hari aktif), DL=7j; L/Cuti/Sakit/Izin=0j. Pemisahan jam reguler, lembur shift approved, dan akumulasi total.</p>
           </div>
           <button onclick="exportOvertimeExcel()" class="no-print bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded">
             Export Rekap Lembur (.XLSX)
@@ -146,9 +222,11 @@
                 <th class="border p-2">L</th>
                 <th class="border p-2">Hak L</th>
                 <th class="border p-2">Saldo L</th>
-                <th class="border p-2">Jam Aktual</th>
                 <th class="border p-2">Standar Jam</th>
-                <th class="border p-2">Jam Lembur</th>
+                <th class="border p-2">Jam Reguler</th>
+                <th class="border p-2">Lembur Pending</th>
+                <th class="border p-2">Lembur Approved</th>
+                <th class="border p-2 bg-emerald-100">Total Jam Kerja</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -204,6 +282,22 @@
 
     <!-- TAB 5: PENGATURAN & BACKUP -->
     <section id="tab-pengaturan" class="tab-panel hidden space-y-4">
+      <!-- Pengaturan Admin / SPV Terdaftar -->
+      <div class="bg-white rounded-xl shadow p-4 print-card space-y-3">
+        <div>
+          <h2 class="font-bold text-base">Daftar Admin / SPV Terdaftar (Approver Lembur)</h2>
+          <p class="text-xs text-slate-500">Hanya SPV yang terdaftar di bawah ini yang berwenang melakukan Approve / Reject lembur staf.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 max-w-md">
+          <input id="newSpvNameInput" type="text" placeholder="Nama SPV baru (misal: dr. Sari / SPV Lab)" class="flex-1 border rounded px-2.5 py-1.5 text-sm" />
+          <button onclick="addRegisteredSpv()" class="bg-[#344126] hover:bg-[#27311c] text-white text-sm font-semibold px-3 py-1.5 rounded">
+            + Tambah SPV
+          </button>
+        </div>
+        <div id="registeredSpvList" class="flex flex-wrap gap-2 pt-1"></div>
+      </div>
+
+      <!-- Backup & Restore -->
       <div class="bg-white rounded-xl shadow p-4 print-card space-y-3">
         <h2 class="font-bold text-base">Backup & Restore JSON</h2>
         <div class="flex flex-wrap gap-2">
@@ -222,25 +316,83 @@
     </section>
   </main>
 
-  <!-- Modal Edit Shift / Absen -->
-  <div id="editModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 no-print">
-    <div class="bg-white rounded-xl shadow-lg p-4 w-full max-w-sm space-y-3">
-      <h3 id="modalTitle" class="font-bold text-base"></h3>
-      <select id="modalShiftSelect" class="w-full border rounded px-2.5 py-2 text-sm">
-        <option value="AUTO">Otomatis (Sesuai Pola/Jadwal)</option>
-        <option value="P">P (Pagi - 7j)</option>
-        <option value="S">S (Siang - 7j)</option>
-        <option value="M">M (Malam - 10j)</option>
-        <option value="NS">NS (Non-Shift - 7j)</option>
-        <option value="L">L (Libur - 0j)</option>
-        <option value="CT">CT (Cuti - 0j)</option>
-        <option value="SKT">SKT (Sakit - 0j)</option>
-        <option value="DL">DL (Dinas Luar - 7j)</option>
-        <option value="IZN">IZN (Izin - 0j)</option>
-        <option value="IB">IB (Izin Bayar/Besar - 0j)</option>
-        <option value="DLL">DLL (Lain-lain - 0j)</option>
-      </select>
-      <div class="flex justify-end gap-2">
+  <!-- Modal Edit Shift, Absen & Kelebihan Jam Kerja Per Shift -->
+  <div id="editModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 no-print p-4">
+    <div class="bg-white rounded-xl shadow-lg p-5 w-full max-w-md space-y-3">
+      <h3 id="modalTitle" class="font-bold text-base border-b pb-2"></h3>
+
+      <div id="quickSelectorBox" class="hidden grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Staf</label>
+          <select id="modalStaffPicker" class="w-full border rounded px-2 py-1.5 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal (1-31)</label>
+          <input id="modalDayPicker" type="number" min="1" max="31" value="1" class="w-full border rounded px-2 py-1.5 text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Kode Shift / Status Kehadiran</label>
+        <select id="modalShiftSelect" class="w-full border rounded px-2.5 py-2 text-sm">
+          <option value="AUTO">Otomatis (Sesuai Pola/Jadwal)</option>
+          <option value="P">P (Pagi - 7j)</option>
+          <option value="S">S (Siang - 7j)</option>
+          <option value="M">M (Malam - 10j)</option>
+          <option value="NS">NS (Non-Shift - 7j)</option>
+          <option value="L">L (Libur - 0j)</option>
+          <option value="CT">CT (Cuti - 0j)</option>
+          <option value="SKT">SKT (Sakit - 0j)</option>
+          <option value="DL">DL (Dinas Luar - 7j)</option>
+          <option value="IZN">IZN (Izin - 0j)</option>
+          <option value="IB">IB (Izin Bayar/Besar - 0j)</option>
+          <option value="DLL">DLL (Lain-lain - 0j)</option>
+        </select>
+      </div>
+
+      <!-- Input Kelebihan Jam Kerja Per Shift -->
+      <div class="bg-slate-50 border rounded-lg p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold text-slate-700">Kelebihan Jam Kerja (Lembur Per Shift)</label>
+          <span id="modalOtStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700">Tanpa Lembur</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-0.5">Jam</label>
+            <select id="modalOtHours" class="w-full border rounded px-2 py-1.5 text-sm bg-white">
+              <option value="0">0 Jam</option>
+              <option value="1">1 Jam</option>
+              <option value="2">2 Jam</option>
+              <option value="3">3 Jam</option>
+              <option value="4">4 Jam</option>
+              <option value="5">5 Jam</option>
+              <option value="6">6 Jam</option>
+              <option value="7">7 Jam (Full Shift P/S)</option>
+              <option value="8">8 Jam</option>
+              <option value="9">9 Jam</option>
+              <option value="10">10 Jam (Full Shift M)</option>
+              <option value="11">11 Jam</option>
+              <option value="12">12 Jam</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-0.5">Menit</label>
+            <select id="modalOtMinutes" class="w-full border rounded px-2 py-1.5 text-sm bg-white">
+              <option value="0">0 Menit</option>
+              <option value="15">15 Menit</option>
+              <option value="30">30 Menit</option>
+              <option value="45">45 Menit</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-0.5">Keterangan Lembur</label>
+          <input id="modalOtNote" type="text" placeholder="Contoh: Lanjut shift siang / sampel cito 1j 30m" class="w-full border rounded px-2.5 py-1.5 text-xs bg-white" />
+        </div>
+        <p class="text-[11px] text-slate-500">*Jika diisi &gt; 0 menit, status otomatis <strong>Pending</strong> sampai disetujui SPV terdaftar.</p>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
         <button onclick="closeEditModal()" class="px-3 py-1.5 text-sm rounded bg-slate-200">Batal</button>
         <button onclick="saveEditModal()" class="px-3 py-1.5 text-sm rounded bg-[#344126] text-white font-semibold">Simpan</button>
       </div>
@@ -264,6 +416,11 @@
       "2026-01-01", "2026-02-17", "2026-03-19", "2026-03-20",
       "2026-04-03", "2026-05-01", "2026-05-14", "2026-05-27",
       "2026-06-01", "2026-08-17", "2026-12-25"
+    ];
+
+    const DEFAULT_SPVS = [
+      "Andi Pratama (SPV Lab)",
+      "Gita Rahma (SPV Mikro)"
     ];
 
     function pad2(n) { return String(n).padStart(2, "0"); }
@@ -294,491 +451,7 @@
       return count;
     }
 
-    function createDefaultState() {
-      const now = new Date();
-      return {
-        year: now.getFullYear(),
-        month: now.getMonth() + 1,
-        selectedDay: now.getDate(),
-        holidays: mergeHolidays(DEFAULT_HOLIDAYS, []),
-        staff: [
-          { id: "s1", name: "Andi Pratama", group: "TETAP", pos: "Hematologi", fixedShift: "P", rotationOffset: 0, lAdj: 0 },
-          { id: "s2", name: "Budi Santoso", group: "NONSHIFT", pos: "Kimia Klinik", fixedShift: "NS", rotationOffset: 0, lAdj: 0 },
-          { id: "s3", name: "Citra Dewi", group: "ROTASI", pos: "Imunologi", fixedShift: "", rotationOffset: 0, lAdj: 0 },
-          { id: "s4", name: "Dedi Kurniawan", group: "ROTASI", pos: "Mikrobiologi", fixedShift: "", rotationOffset: 2, lAdj: 0 },
-          { id: "s5", name: "Eka Putri", group: "ROTASI", pos: "Flebotomi", fixedShift: "", rotationOffset: 4, lAdj: 0 },
-          { id: "s6", name: "Fajar Nugroho", group: "ROTASI", pos: "URT / Koagulasi", fixedShift: "", rotationOffset: 6, lAdj: 0 },
-          { id: "s7", name: "Gita Rahma", group: "MIKRO_TETAP", pos: "Mikroskopi", fixedShift: "P", rotationOffset: 0, lAdj: 0 },
-          { id: "s8", name: "Hendra Wijaya", group: "MIKRO_ROTASI", pos: "Mikroskopi", fixedShift: "", rotationOffset: 1, lAdj: 0 }
-        ],
-        overrides: {},
-        notes: [],
-        handovers: []
-      };
-    }
-
-    let state = loadState();
-    let editTarget = null;
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return createDefaultState();
-        const parsed = JSON.parse(raw);
-        const def = createDefaultState();
-        return {
-          ...def,
-          ...parsed,
-          holidays: mergeHolidays(DEFAULT_HOLIDAYS, parsed.holidays)
-        };
-      } catch {
-        return createDefaultState();
-      }
-    }
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function getBaseShiftForDay(staff, year, month, day) {
-      const dateKey = formatDateKey(year, month, day);
-      const sundayOrHoliday = isSunday(year, month, day) || isHolidayDate(dateKey, state.holidays);
-
-      if (staff.group === "TETAP" || staff.group === "MIKRO_TETAP") {
-        return staff.fixedShift || "P";
-      }
-      if (staff.group === "NONSHIFT") {
-        return sundayOrHoliday ? "L" : "NS";
-      }
-      const dayIndex = (year * 372 + month * 31 + day) + Number(staff.rotationOffset || 0);
-      const idx = ((dayIndex % 8) + 8) % 8;
-      return CYCLE_8[idx];
-    }
-
-    function getEffectiveShift(staff, year, month, day) {
-      const ovKey = `${year}-${pad2(month)}-${staff.id}-${pad2(day)}`;
-      if (state.overrides && state.overrides[ovKey]) {
-        return state.overrides[ovKey];
-      }
-      return getBaseShiftForDay(staff, year, month, day);
-    }
-
-    function getShiftHoursByGroup(staff, code, year, month, day) {
-      const map = GROUP_SHIFT_HOURS[staff.group] || SHIFT_HOURS;
-      if (code === "NS") {
-        const dk = formatDateKey(year, month, day);
-        const offDay = isSunday(year, month, day) || isHolidayDate(dk, state.holidays);
-        return offDay ? 0 : (map.NS ?? 7);
-      }
-      return map[code] ?? 0;
-    }
-
-    function getStandardHoursByGroup(staff, daysInMonth, hakL, holidaysCount) {
-      const workDays = Math.max(0, daysInMonth - holidaysCount);
-      if (staff.group === "NONSHIFT" || staff.group === "TETAP" || staff.group === "MIKRO_TETAP") {
-        return workDays * 7;
-      }
-      return Math.max(0, (daysInMonth - hakL) * 7);
-    }
-
-    function computeStaffStats(staff, year, month) {
-      const daysInMonth = getDaysInMonth(year, month);
-      const counts = { P: 0, S: 0, M: 0, NS: 0, L: 0, ABS: 0 };
-      let actualHours = 0;
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const code = getEffectiveShift(staff, year, month, d);
-        if (code === "P" || code === "S" || code === "M" || code === "NS" || code === "L") {
-          counts[code]++;
-        } else if (ABS_CODES.has(code)) {
-          counts.ABS++;
-        }
-        actualHours += getShiftHoursByGroup(staff, code, year, month, d);
-      }
-
-      const holidaysCount = countSundayAndHolidaysInMonth(year, month, state.holidays);
-      const hakL = Math.max(0, holidaysCount + Number(staff.lAdj || 0));
-      const saldoL = counts.L - hakL;
-      const standardHours = getStandardHoursByGroup(staff, daysInMonth, hakL, holidaysCount);
-      const overtimeHours = Math.max(0, actualHours - standardHours);
-
-      return { counts, hakL, saldoL, actualHours, standardHours, overtimeHours };
-    }
-
-    function autoAllocateL() {
-      const daysInMonth = getDaysInMonth(state.year, state.month);
-      state.staff.forEach((s) => {
-        if (s.group === "TETAP" || s.group === "MIKRO_TETAP" || s.group === "NONSHIFT") return;
-        const stats = computeStaffStats(s, state.year, state.month);
-        let neededL = stats.hakL - stats.counts.L;
-        if (neededL > 0) {
-          for (let d = daysInMonth; d >= 1 && neededL > 0; d--) {
-            const ovKey = `${state.year}-${pad2(state.month)}-${s.id}-${pad2(d)}`;
-            const cur = getEffectiveShift(s, state.year, state.month, d);
-            if (!state.overrides[ovKey] && cur !== "L" && !ABS_CODES.has(cur)) {
-              state.overrides[ovKey] = "L";
-              neededL--;
-            }
-          }
-        }
-      });
-      saveState();
-      renderAll();
-    }
-
-    function clearMonthOverrides() {
-      const prefix = `${state.year}-${pad2(state.month)}-`;
-      Object.keys(state.overrides).forEach((k) => {
-        if (k.startsWith(prefix)) delete state.overrides[k];
-      });
-      saveState();
-      renderAll();
-    }
-
-    function switchTab(tabName) {
-      document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
-      document.getElementById(`tab-${tabName}`)?.classList.remove("hidden");
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
-        const active = btn.dataset.tab === tabName;
-        btn.classList.toggle("bg-lime-700", active);
-        btn.classList.toggle("text-white", active);
-      });
-    }
-
-    function initPeriodSelectors() {
-      const mSel = document.getElementById("monthSelect");
-      const ySel = document.getElementById("yearSelect");
-      const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-      mSel.innerHTML = monthNames.map((name, i) => `<option value="${i + 1}">${name}</option>`).join("");
-      ySel.innerHTML = [2025, 2026, 2027].map((y) => `<option value="${y}">${y}</option>`).join("");
-      mSel.value = String(state.month);
-      ySel.value = String(state.year);
-
-      mSel.onchange = () => { state.month = Number(mSel.value); saveState(); renderAll(); };
-      ySel.onchange = () => { state.year = Number(ySel.value); saveState(); renderAll(); };
-    }
-
-    function renderHomeTab() {
-      const days = getDaysInMonth(state.year, state.month);
-      const firstDow = new Date(state.year, state.month - 1, 1).getDay();
-      document.getElementById("activeMonthLabel").textContent = `${pad2(state.month)}/${state.year}`;
-
-      const cal = document.getElementById("calendarGrid");
-      cal.innerHTML = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-        .map((d) => `<div class="text-center font-bold py-1 text-slate-600">${d}</div>`)
-        .join("");
-
-      for (let i = 0; i < firstDow; i++) cal.innerHTML += `<div></div>`;
-      for (let d = 1; d <= days; d++) {
-        const dk = formatDateKey(state.year, state.month, d);
-        const off = isSunday(state.year, state.month, d) || isHolidayDate(dk, state.holidays);
-        const isSel = d === state.selectedDay;
-        cal.innerHTML += `
-          <button onclick="selectDay(${d})" class="p-2 rounded border text-left ${isSel ? "ring-2 ring-emerald-600 bg-emerald-50" : off ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-white hover:bg-slate-50"}">
-            <div class="font-bold">${d}</div>
-            <div class="text-[10px]">${off ? "Libur/Sun" : "Aktif"}</div>
-          </button>`;
-      }
-
-      const selKey = formatDateKey(state.year, state.month, state.selectedDay);
-      document.getElementById("selectedDateLabel").textContent = selKey;
-      const tally = { P: [], S: [], M: [], NS: [], L: [], ABS: [] };
-      state.staff.forEach((s) => {
-        const sh = getEffectiveShift(s, state.year, state.month, state.selectedDay);
-        if (tally[sh]) tally[sh].push(s.name);
-        else tally.ABS.push(`${s.name} (${sh})`);
-      });
-
-      document.getElementById("dailySummaryBox").innerHTML = Object.entries(tally).map(([k, list]) => `
-        <div class="border rounded p-2 bg-slate-50">
-          <div class="font-bold">${k} (${list.length})</div>
-          <div class="text-slate-600 mt-0.5">${list.join(", ") || "-"}</div>
-        </div>`).join("");
-
-      const notesUl = document.getElementById("notesList");
-      notesUl.innerHTML = state.notes.length
-        ? state.notes.map((n, idx) => `
-          <li class="py-1.5 flex items-center justify-between gap-2">
-            <span><strong>${n.date || "-"}:</strong> ${n.text}</span>
-            <button onclick="deleteNote(${idx})" class="text-rose-600 text-xs">Hapus</button>
-          </li>`).join("")
-        : `<li class="py-2 text-slate-400">Belum ada catatan pesanan.</li>`;
-    }
-
-    function selectDay(d) {
-      state.selectedDay = d;
-      saveState();
-      renderHomeTab();
-    }
-
-    function deleteNote(idx) {
-      state.notes.splice(idx, 1);
-      saveState();
-      renderHomeTab();
-    }
-
-    function getFilteredStaff() {
-      const grp = document.getElementById("filterGroup")?.value || "ALL";
-      const q = (document.getElementById("searchStaffInput")?.value || "").trim().toLowerCase();
-      return state.staff.filter((s) => {
-        const matchGroup =
-          grp === "ALL" ||
-          s.group === grp ||
-          (grp === "MIKRO" && (s.group === "MIKRO_TETAP" || s.group === "MIKRO_ROTASI"));
-        const matchQuery = !q || s.name.toLowerCase().includes(q) || (s.pos || "").toLowerCase().includes(q);
-        return matchGroup && matchQuery;
-      });
-    }
-
-    function renderScheduleTab() {
-      const days = getDaysInMonth(state.year, state.month);
-      const list = getFilteredStaff();
-      const thead = document.querySelector("#scheduleTable thead");
-      const tbody = document.querySelector("#scheduleTable tbody");
-
-      let headHtml = `<tr class="bg-slate-200"><th class="border p-1.5 text-left">Nama</th><th class="border p-1.5 text-left">Pos</th>`;
-      for (let d = 1; d <= days; d++) {
-        const dk = formatDateKey(state.year, state.month, d);
-        const off = isSunday(state.year, state.month, d) || isHolidayDate(dk, state.holidays);
-        headHtml += `<th class="border p-1 ${off ? "bg-rose-200 text-rose-900" : ""}">${d}</th>`;
-      }
-      headHtml += `<th class="border p-1.5">Saldo L</th><th class="border p-1.5">Jam</th><th class="border p-1.5">Lembur</th></tr>`;
-      thead.innerHTML = headHtml;
-
-      tbody.innerHTML = list.map((s) => {
-        const st = computeStaffStats(s, state.year, state.month);
-        let row = `<tr>
-          <td class="border p-1.5 font-semibold whitespace-nowrap">${s.name}</td>
-          <td class="border p-1.5 whitespace-nowrap">${s.pos || "-"}</td>`;
-        for (let d = 1; d <= days; d++) {
-          const sh = getEffectiveShift(s, state.year, state.month, d);
-          const cls = ABS_CODES.has(sh) ? "shift-ABS" : `shift-${sh}`;
-          row += `<td onclick="openEditModal('${s.id}', ${d})" class="border p-1 text-center cursor-pointer ${cls}" title="Klik untuk ubah">${sh}</td>`;
-        }
-        row += `
-          <td class="border p-1.5 text-center font-bold ${st.saldoL < 0 ? "text-rose-600" : "text-emerald-700"}">${st.saldoL > 0 ? `+${st.saldoL}` : st.saldoL}</td>
-          <td class="border p-1.5 text-center">${st.actualHours}j</td>
-          <td class="border p-1.5 text-center font-semibold ${st.overtimeHours > 0 ? "text-amber-700" : "text-slate-500"}">${st.overtimeHours}j</td>
-        </tr>`;
-        return row;
-      }).join("");
-    }
-
-    function renderOvertimeTab() {
-      const tbody = document.querySelector("#overtimeTable tbody");
-      tbody.innerHTML = getFilteredStaff().map((s) => {
-        const st = computeStaffStats(s, state.year, state.month);
-        return `<tr>
-          <td class="border p-2 font-semibold">${s.name}</td>
-          <td class="border p-2 text-center">${s.group}</td>
-          <td class="border p-2 text-center">${s.pos || "-"}</td>
-          <td class="border p-2 text-center">${st.counts.P}</td>
-          <td class="border p-2 text-center">${st.counts.S}</td>
-          <td class="border p-2 text-center">${st.counts.M}</td>
-          <td class="border p-2 text-center">${st.counts.NS}</td>
-          <td class="border p-2 text-center">${st.counts.L}</td>
-          <td class="border p-2 text-center">${st.hakL}</td>
-          <td class="border p-2 text-center font-bold ${st.saldoL < 0 ? "text-rose-600" : "text-emerald-700"}">${st.saldoL > 0 ? `+${st.saldoL}` : st.saldoL}</td>
-          <td class="border p-2 text-center">${st.actualHours}j</td>
-          <td class="border p-2 text-center">${st.standardHours}j</td>
-          <td class="border p-2 text-center font-bold ${st.overtimeHours > 0 ? "text-amber-700 bg-amber-50" : ""}">${st.overtimeHours}j</td>
-        </tr>`;
-      }).join("");
-    }
-
-    function renderStaffTab() {
-      const tbody = document.querySelector("#staffTable tbody");
-      tbody.innerHTML = state.staff.map((s) => `
-        <tr>
-          <td class="border p-2 font-semibold">${s.name}</td>
-          <td class="border p-2 text-center">${s.group}</td>
-          <td class="border p-2 text-center">${s.pos || "-"}</td>
-          <td class="border p-2 text-center">
-            <input type="number" min="0" max="7" value="${s.rotationOffset || 0}" onchange="updateStaffField('${s.id}','rotationOffset',Number(this.value))" class="w-16 border rounded px-1 py-0.5 text-center" />
-          </td>
-          <td class="border p-2 text-center">
-            <input type="number" value="${s.lAdj || 0}" onchange="updateStaffField('${s.id}','lAdj',Number(this.value))" class="w-16 border rounded px-1 py-0.5 text-center" />
-          </td>
-          <td class="border p-2 text-center text-emerald-700 font-medium">Aktif</td>
-        </tr>`).join("");
-    }
-
-    function updateStaffField(id, field, val) {
-      const stf = state.staff.find((x) => x.id === id);
-      if (!stf) return;
-      stf[field] = val;
-      saveState();
-      renderAll();
-    }
-
-    function renderHandoverList() {
-      const box = document.getElementById("handoverList");
-      box.innerHTML = state.handovers.length
-        ? state.handovers.map((h) => `
-          <div class="border rounded p-2.5 bg-slate-50">
-            <div class="font-bold">${h.date} | Shift ${h.shift} | ${h.officer}</div>
-            <div>Pending: ${h.pending || "-"} | Kritis: ${h.critical || "-"} | Kendala/WA: ${h.issue || "-"}</div>
-          </div>`).join("")
-        : `<p class="text-slate-400">Belum ada laporan handover.</p>`;
-    }
-
-    function openEditModal(staffId, day) {
-      const stf = state.staff.find((x) => x.id === staffId);
-      if (!stf) return;
-      editTarget = { staffId, day };
-      const ovKey = `${state.year}-${pad2(state.month)}-${staffId}-${pad2(day)}`;
-      document.getElementById("modalTitle").textContent = `${stf.name} — Tgl ${day}/${pad2(state.month)}/${state.year}`;
-      document.getElementById("modalShiftSelect").value = state.overrides[ovKey] || "AUTO";
-      const modal = document.getElementById("editModal");
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-    }
-
-    function closeEditModal() {
-      editTarget = null;
-      const modal = document.getElementById("editModal");
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    }
-
-    function saveEditModal() {
-      if (!editTarget) return;
-      const val = document.getElementById("modalShiftSelect").value;
-      const ovKey = `${state.year}-${pad2(state.month)}-${editTarget.staffId}-${pad2(editTarget.day)}`;
-      if (val === "AUTO") delete state.overrides[ovKey];
-      else state.overrides[ovKey] = val;
-      saveState();
-      closeEditModal();
-      renderAll();
-    }
-
-    function exportScheduleExcel() {
-      const days = getDaysInMonth(state.year, state.month);
-      const rows = state.staff.map((s) => {
-        const st = computeStaffStats(s, state.year, state.month);
-        const obj = { Nama: s.name, Kelompok: s.group, Pos: s.pos };
-        for (let d = 1; d <= days; d++) {
-          obj[`Tgl_${d}`] = getEffectiveShift(s, state.year, state.month, d);
-        }
-        obj.Saldo_L = st.saldoL;
-        obj.Jam_Aktual = st.actualHours;
-        obj.Jam_Lembur = st.overtimeHours;
-        return obj;
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, `Jadwal_${state.month}_${state.year}`);
-      XLSX.writeFile(wb, `Jadwal_ATLM_${state.year}_${pad2(state.month)}.xlsx`);
-    }
-
-    function exportOvertimeExcel() {
-      const rows = state.staff.map((s) => {
-        const st = computeStaffStats(s, state.year, state.month);
-        return {
-          Nama: s.name,
-          Kelompok: s.group,
-          Pos: s.pos,
-          P: st.counts.P,
-          S: st.counts.S,
-          M: st.counts.M,
-          NS: st.counts.NS,
-          L: st.counts.L,
-          Hak_L: st.hakL,
-          Saldo_L: st.saldoL,
-          Jam_Aktual: st.actualHours,
-          Standar_Jam: st.standardHours,
-          Jam_Lembur: st.overtimeHours
-        };
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Jam_Lembur");
-      XLSX.writeFile(wb, `Rekap_Lembur_ATLM_${state.year}_${pad2(state.month)}.xlsx`);
-    }
-
-    function downloadJsonBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `db_jadwal_atlm_${state.year}_${pad2(state.month)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function handleJsonRestore(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const data = JSON.parse(ev.target.result);
-          state = { ...createDefaultState(), ...data };
-          saveState();
-          initPeriodSelectors();
-          renderAll();
-        } catch {
-          alert("File JSON tidak valid.");
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function resetAllData() {
-      if (!confirm("Reset semua data ke pengaturan awal?")) return;
-      state = createDefaultState();
-      saveState();
-      initPeriodSelectors();
-      renderAll();
-    }
-
-    document.getElementById("noteForm").onsubmit = (e) => {
-      e.preventDefault();
-      const text = document.getElementById("noteTitle").value.trim();
-      const date = document.getElementById("noteDate").value;
-      if (!text) return;
-      state.notes.unshift({ text, date });
-      saveState();
-      e.target.reset();
-      renderHomeTab();
-    };
-
-    document.getElementById("handoverForm").onsubmit = (e) => {
-      e.preventDefault();
-      state.handovers.unshift({
-        date: document.getElementById("hoDate").value,
-        shift: document.getElementById("hoShift").value,
-        officer: document.getElementById("hoOfficer").value.trim(),
-        pending: document.getElementById("hoPending").value.trim(),
-        critical: document.getElementById("hoCritical").value.trim(),
-        issue: document.getElementById("hoIssue").value.trim()
-      });
-      saveState();
-      e.target.reset();
-      renderHandoverList();
-    };
-
-    function updateClockWIB() {
-      const now = new Date();
-      const wib = now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "full", timeStyle: "medium" });
-      document.getElementById("clockWIB").textContent = `${wib} WIB`;
-    }
-
-    function renderAll() {
-      renderHomeTab();
-      renderScheduleTab();
-      renderOvertimeTab();
-      renderStaffTab();
-      renderHandoverList();
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      initPeriodSelectors();
-      switchTab("home");
-      renderAll();
-      updateClockWIB();
-      setInterval(updateClockWIB, 1000);
-    });
-  </script>
-</body>
-</html>
+    // Format menit ke "X jam Y menit"
+    function formatMinutesToText(totalMinutes) {
+      const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+      const h = Math.floor(mins /
