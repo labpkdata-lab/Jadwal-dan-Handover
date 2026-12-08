@@ -585,7 +585,7 @@
       OC: "Oncall"
     };
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
-    const DEFAULT_POS_WEEKDAY = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "LP4", "OC"];
+    const DEFAULT_POS_WEEKDAY = ["SI", "SI2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "LP4", "OC"];
     const DEFAULT_POS_SAT = ["SI", "SI2", "H", "H2", "K", "K2", "SR1", "U", "LP1", "LP2", "OC"];
     const DEFAULT_POS_SUN = ["SI", "SI2", "LP1", "LP2", "LP3", "LP4", "OC"];
 
@@ -1399,21 +1399,26 @@
           else if (c === "M") countM++;
         });
 
-        if (leaveCountBefore >= targetLeave) {
-          if (countP < quota.P) return { code: "P", note: "Jatah L terpenuhi, masuk Pagi (saldo L tetap)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-          if (countS < maxSiangMain) return { code: "S", note: "Jatah L terpenuhi, masuk Siang (saldo L tetap)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-          return { code: "P", note: "Jatah L terpenuhi (saldo L tetap)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+        // Jika staf sudah punya tabungan Saldo L (+) atau jatah L bulan ini sudah terpenuhi,
+        // alihkan ke dinas (P / S) agar mengurangi/menghabiskan kelebihan Saldo L
+        const cumBefore = getCumulativeLeaveBalance(staff, ym, true);
+        const hasSurplusSaldoL = cumBefore.savingsBalance > 0;
+
+        if (leaveCountBefore >= targetLeave || hasSurplusSaldoL) {
+          if (countP < quota.P) return { code: "P", note: "Kelebihan orang/saldo L: masuk Pagi untuk mengurangi saldo L", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+          if (countS < maxSiangMain) return { code: "S", note: "Kelebihan orang/saldo L: masuk Siang untuk mengurangi saldo L", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+          return { code: "P", note: "Kelebihan orang/saldo L: masuk dinas mengurangi saldo L", posOverride: "", overtimeHours: cellOvertime, isManual: false };
         }
 
         if (countP < quota.P || countS < targetSiangMin || countM < quota.M) {
           if (isRedDay || getsBridgePrefer) {
-            if (countP < quota.P) return { code: "P", note: "Jaga kuota hari merah/kejepit (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-            if (countS < targetSiangMin) return { code: "S", note: "Jaga kuota hari merah/kejepit (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-            if (countM < quota.M) return { code: "M", note: "Jaga kuota hari merah/kejepit (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countP < quota.P) return { code: "P", note: "Jaga kuota hari merah/kejepit (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countS < targetSiangMin) return { code: "S", note: "Jaga kuota hari merah/kejepit (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countM < quota.M) return { code: "M", note: "Jaga kuota hari merah/kejepit (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
           } else {
-            if (countP < quota.P) return { code: "P", note: "Jaga kuota minimal Pagi (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-            if (countS < targetSiangMin) return { code: "S", note: "Jaga kuota minimal Siang (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
-            if (countM < quota.M) return { code: "M", note: "Jaga kuota minimal Malam (jatah L dipakai hari lain)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countP < quota.P) return { code: "P", note: "Jaga kuota minimal Pagi (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countS < targetSiangMin) return { code: "S", note: "Jaga kuota minimal Siang (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
+            if (countM < quota.M) return { code: "M", note: "Jaga kuota minimal Malam (mengurangi saldo L)", posOverride: "", overtimeHours: cellOvertime, isManual: false };
           }
         }
       }
@@ -1560,7 +1565,7 @@
           } else if (isSat) {
             priorityPool = ["SI", "H", "K", "SR1", "U", "LP1", "SI2", "H2", "K2", "LP2", "PS", "OC"];
           } else {
-            priorityPool = ["V", "SI", "SP", "H", "K", "SR1", "U", "PS", "LP1", "SI2", "SP2", "H2", "K2", "SR2", "LP2", "LP3", "LP4", "OC"];
+            priorityPool = ["V", "SI", "H", "K", "SR1", "U", "PS", "LP1", "SI2", "H2", "K2", "SR2", "LP2", "LP3", "LP4", "OC"];
           }
         } else if (shiftCode === "S") {
           // Shift Siang: 2 SI + maksimal 3 LP (LP1, LP2, LP3), selebihnya OC
@@ -2674,18 +2679,25 @@
           .sort((a, b) => {
             const qA = getDailyQuotaForDay(a);
             const qB = getDailyQuotaForDay(b);
-            let pA = 0, pB = 0;
+            let pA = 0, pB = 0, sA = 0, sB = 0;
             state.staff.filter(x => !x.group.startsWith("MIKRO")).forEach(x => {
-              if (getEffectiveShift(x, a.date, monthDays).code === "P") pA++;
-              if (getEffectiveShift(x, b.date, monthDays).code === "P") pB++;
+              const cA = getEffectiveShift(x, a.date, monthDays).code;
+              const cB = getEffectiveShift(x, b.date, monthDays).code;
+              if (cA === "P") pA++;
+              if (cA === "S") sA++;
+              if (cB === "P") pB++;
+              if (cB === "S") sB++;
             });
-            return (pB - qB.P) - (pA - qA.P);
+            const excessA = Math.max(0, pA - qA.P) + Math.max(0, sA - Math.max(4, qA.S));
+            const excessB = Math.max(0, pB - qB.P) + Math.max(0, sB - Math.max(4, qB.S));
+            return excessB - excessA;
           });
 
         for (const d of candidates) {
           if (sisaHakL < 1) break;
           const eff = getEffectiveShift(st, d.date, monthDays);
           const q = getDailyQuotaForDay(d);
+          const minS = Math.max(4, q.S);
           let pCount = 0, sCount = 0;
           state.staff.filter(x => !x.group.startsWith("MIKRO")).forEach(x => {
             const c = getEffectiveShift(x, d.date, monthDays).code;
@@ -2693,12 +2705,12 @@
             if (c === "S") sCount++;
           });
 
-          if ((eff.code === "P" && pCount > q.P) || (eff.code === "S" && sCount > q.S)) {
+          if ((eff.code === "P" && pCount > q.P) || (eff.code === "S" && sCount > minS)) {
             if (!state.overrides[d.date]) state.overrides[d.date] = {};
             const prevOv = state.overrides[d.date][st.id] || {};
             state.overrides[d.date][st.id] = {
               code: "L",
-              note: "Alokasi otomatis hak L / tabungan L & lembur",
+              note: "Optimasi kelebihan orang: ambil L untuk mengurangi saldo L",
               pos: "",
               overtimeHours: typeof prevOv.overtimeHours === "number" ? prevOv.overtimeHours : 0,
               leaveDelta: typeof prevOv.leaveDelta === "number" ? prevOv.leaveDelta : 0
