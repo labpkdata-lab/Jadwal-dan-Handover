@@ -1456,11 +1456,17 @@
 
           const rina = findByRole("RINA_VALIDATOR");
           const siti = findByRole("SITI_VALIDATOR");
-          const isRinaNT = rina && isFirst10Wd && dObj.dow >= 1 && dObj.dow <= 4;
+          const dayNum = Number(ds.slice(8, 10));
+          const isDays1To10NonWeekend = dayNum >= 1 && dayNum <= 10 && dObj.dow >= 1 && dObj.dow <= 5;
 
-          if (isRinaNT) {
-            assignedPos[rina.staff.id] = "NT4";
-            if (siti) { assignedPos[siti.staff.id] = "V"; usedPos.add("V"); }
+          if (isDays1To10NonWeekend) {
+            if (siti) {
+              assignedPos[siti.staff.id] = "V";
+              usedPos.add("V");
+            }
+            if (rina) {
+              assignPreferredPos(rina, ["NT4", "SR2", "PS", "K2", "H2"]);
+            }
           } else if (rina) {
             assignedPos[rina.staff.id] = "V";
             usedPos.add("V");
@@ -1547,7 +1553,7 @@
             state = { ...state, ...parsed };
             state.quota = { overtimeHoursPerL: 7, ...state.quota };
             state.shiftLabels = { ...DEFAULT_SHIFT_LABELS, ...(parsed.shiftLabels || {}) };
-            state.posCatalog = { ...DEFAULT_POS_CATALOG, ...(parsed.posCatalog || {}) };
+            state.posCatalog = { ...(parsed.posCatalog || {}), ...DEFAULT_POS_CATALOG };
             state.customPosCodes = Array.isArray(parsed.customPosCodes) ? parsed.customPosCodes : [];
             state.holidays = mergeHolidays(state.holidays);
             if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
