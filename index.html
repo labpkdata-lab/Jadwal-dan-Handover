@@ -1424,18 +1424,34 @@
 
         if (shiftCode === "P" && dObj && dObj.isWeekdayWork) {
           const findByRole = role => active.find(a => !assignedPos[a.staff.id] && a.staff.fixedRole === role);
+          const assignPreferredPos = (item, preferredList) => {
+            if (!item || assignedPos[item.staff.id]) return;
+            const chosen = preferredList.find(p => !usedPos.has(p));
+            if (chosen) {
+              assignedPos[item.staff.id] = chosen;
+              usedPos.add(chosen);
+            }
+          };
 
           const eneng = findByRole("ALWAYS_NT");
           if (eneng) { assignedPos[eneng.staff.id] = "NT"; usedPos.add("NT"); }
 
           const linda = findByRole("NT_AWAL_AKHIR");
-          if (linda && (isFirst3Wd || isLast3Wd)) {
-            assignedPos[linda.staff.id] = "NT2";
+          if (linda) {
+            if (isFirst3Wd || isLast3Wd) {
+              assignPreferredPos(linda, ["NT2", "SR1"]);
+            } else {
+              assignPreferredPos(linda, ["SR1"]);
+            }
           }
 
           const mellia = findByRole("MELLIA_FLEX");
-          if (mellia && (isFirst3Wd || isLast3Wd)) {
-            assignedPos[mellia.staff.id] = "NT3";
+          if (mellia) {
+            if (isFirst3Wd || isLast3Wd) {
+              assignPreferredPos(mellia, ["NT3", "K2", "K1", "H2", "H1"]);
+            } else {
+              assignPreferredPos(mellia, ["K2", "K1", "H2", "H1"]);
+            }
           }
 
           const rina = findByRole("RINA_VALIDATOR");
