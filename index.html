@@ -32,6 +32,7 @@
         <p class="text-[11px] text-[#dce4d2]">Otomatis menghubungkan akumulasi jam lembur dengan Hak L &amp; Tabungan/Hutang L</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="syncStatusBadge" class="px-2.5 py-1 rounded-full font-semibold bg-white/15 text-[#eef3e6]">Lokal</span>
         <span id="roleBadge" class="px-2.5 py-1 rounded-full font-bold bg-amber-200 text-amber-950">Mode: Admin</span>
         <button type="button" onclick="toggleRoleMode()" class="px-3 py-1 rounded-lg bg-[#4d5d3b] hover:bg-[#5b6d46] font-semibold border border-white/15">
           Ganti Role
@@ -325,6 +326,20 @@
           </button>
 
           <div class="pt-3 border-t border-[#eef2e6] space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="block font-semibold">Sinkronisasi Google Sheets (Apps Script Web App)</label>
+              <span id="adminPinStatusLabel" class="text-[11px] font-semibold text-[#566447]">Tanpa PIN</span>
+            </div>
+            <input id="cfgAppsScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+            <input id="cfgAdminPinInput" type="password" placeholder="PIN Admin (opsional, kosongkan jika tanpa PIN)" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button data-admin-only="true" type="button" onclick="requireAdmin(saveCloudConfig)" class="px-3 py-1.5 rounded-lg bg-[#4d5d3b] hover:bg-[#3d4b2f] text-white font-semibold">Simpan URL &amp; PIN</button>
+              <button type="button" onclick="pullFromCloud(true)" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-semibold">Muat Sheet</button>
+              <button data-admin-only="true" type="button" onclick="requireAdmin(() => pushToCloud(true))" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">Unggah ke Sheet</button>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[#eef2e6] space-y-2">
             <label class="block font-semibold">Google Drive Client ID (Opsional)</label>
             <input id="cfgClientId" type="text" placeholder="xxxx.apps.googleusercontent.com" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
           </div>
@@ -340,7 +355,7 @@
 
           <div class="pt-3 border-t border-[#eef2e6] space-y-2">
             <h3 class="font-bold text-[#2f3a22]">Catatan Role &amp; Akses Lokal</h3>
-            <p class="text-[11px] text-slate-600">Role tersimpan di browser perangkat ini tanpa login akun. Untuk sinkronisasi lintas perangkat, gunakan Export/Import JSON/Excel.</p>
+            <p class="text-[11px] text-slate-600">Role tersimpan di browser perangkat ini. Gunakan Web App URL Google Sheets untuk sinkronisasi bersama antar perangkat.</p>
             <div class="flex items-center gap-2">
               <input id="newAdminEmailInput" type="email" placeholder="label-admin@rs.com" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
               <button data-admin-only="true" type="button" onclick="requireAdmin(addAdminEmail)" class="px-3 py-1.5 rounded-lg bg-[#4d5d3b] text-white font-semibold">Tambah</button>
@@ -511,6 +526,7 @@
   </div>
 
   <script>
+    const DEFAULT_APPS_SCRIPT_URL = "";
     const ROTATION_CYCLE = ["P", "P", "S", "S", "M", "M", "L", "L"];
     const DEFAULT_SHIFT_LABELS = {
       P: "Pagi",
@@ -556,6 +572,115 @@
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
+
+    function getAppsScriptUrl() {
+      try {
+        return (localStorage.getItem("atlm_apps_script_url") || DEFAULT_APPS_SCRIPT_URL || "").trim();
+      } catch (e) {
+        return (DEFAULT_APPS_SCRIPT_URL || "").trim();
+      }
+    }
+
+    function getAdminPin() {
+      try {
+        return (localStorage.getItem("atlm_admin_pin") || "").trim();
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function setSyncBadge(text, mode = "idle") {
+      const el = document.getElementById("syncStatusBadge");
+      if (!el) return;
+      el.textContent = text;
+      if (mode === "ok") el.className = "px-2.5 py-1 rounded-full font-semibold bg-emerald-200 text-emerald-950";
+      else if (mode === "err") el.className = "px-2.5 py-1 rounded-full font-semibold bg-rose-200 text-rose-950";
+      else el.className = "px-2.5 py-1 rounded-full font-semibold bg-white/15 text-[#eef3e6]";
+    }
+
+    function saveAndSync(syncCloud = false) {
+      persistLocal();
+      if (syncCloud && getAppsScriptUrl()) {
+        pushToCloud(false);
+      }
+    }
+
+    function saveCloudConfig() {
+      const urlEl = document.getElementById("cfgAppsScriptUrl");
+      const pinEl = document.getElementById("cfgAdminPinInput");
+      try {
+        if (urlEl) localStorage.setItem("atlm_apps_script_url", urlEl.value.trim());
+        if (pinEl) localStorage.setItem("atlm_admin_pin", pinEl.value.trim());
+      } catch (e) {}
+      renderAdminSettings();
+      if (getAppsScriptUrl()) {
+        pullFromCloud(true);
+      } else {
+        setSyncBadge("Lokal", "idle");
+        alert("Pengaturan PIN & URL disimpan di browser ini.");
+      }
+    }
+
+    async function pullFromCloud(showAlert = false) {
+      const url = getAppsScriptUrl();
+      if (!url) {
+        if (showAlert) alert("Masukkan Web App URL Google Apps Script terlebih dahulu di tab Pengaturan & Backup.");
+        return;
+      }
+      setSyncBadge("Memuat Sheet...", "idle");
+      try {
+        const res = await fetch(url, { method: "GET", cache: "no-store" });
+        const data = await res.json();
+        if (data && data.ok && data.state && Array.isArray(data.state.staff)) {
+          state = {
+            ...state,
+            ...data.state,
+            quota: { overtimeHoursPerL: 7, ...(data.state.quota || {}) },
+            shiftLabels: { ...DEFAULT_SHIFT_LABELS, ...(data.state.shiftLabels || {}) },
+            posCatalog: { ...DEFAULT_POS_CATALOG, ...(data.state.posCatalog || {}) },
+            holidays: mergeHolidays(data.state.holidays)
+          };
+          persistLocal();
+          renderAll();
+          setSyncBadge("Sheet Tersinkron", "ok");
+          if (showAlert) alert("Data jadwal terbaru berhasil dimuat dari Google Sheets.");
+        } else if (data && data.ok && !data.state) {
+          setSyncBadge("Sheet Kosong", "idle");
+          if (showAlert) alert("Sheet terhubung, namun belum ada data tersimpan. Klik 'Unggah ke Sheet' untuk menyimpan data awal.");
+        } else {
+          throw new Error(data?.error || "Respons tidak valid");
+        }
+      } catch (err) {
+        setSyncBadge("Gagal Muat", "err");
+        if (showAlert) alert("Gagal memuat dari Google Sheets: " + err.message);
+      }
+    }
+
+    async function pushToCloud(showAlert = false) {
+      const url = getAppsScriptUrl();
+      if (!url) {
+        if (showAlert) alert("Masukkan Web App URL Google Apps Script terlebih dahulu di tab Pengaturan & Backup.");
+        return;
+      }
+      setSyncBadge("Menyimpan...", "idle");
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ state })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          setSyncBadge("Tersimpan di Sheet", "ok");
+          if (showAlert) alert("Perubahan berhasil disimpan ke Google Sheets.");
+        } else {
+          throw new Error(data?.error || "Gagal menyimpan");
+        }
+      } catch (err) {
+        setSyncBadge("Gagal Simpan", "err");
+        if (showAlert) alert("Gagal menyimpan ke Google Sheets: " + err.message);
+      }
+    }
 
     function normalizeShiftCode(code) {
       return String(code || "").trim().toUpperCase();
@@ -609,7 +734,19 @@
     }
 
     function toggleRoleMode() {
-      currentUser.role = currentUser.role === "admin" ? "staff" : "admin";
+      if (currentUser.role === "admin") {
+        currentUser.role = "staff";
+      } else {
+        const pin = getAdminPin();
+        if (pin) {
+          const entered = prompt("Masukkan PIN Admin:");
+          if (entered !== pin) {
+            alert("PIN Admin salah.");
+            return;
+          }
+        }
+        currentUser.role = "admin";
+      }
       try { sessionStorage.setItem("atlm_session_role", currentUser.role); } catch (e) {}
       applyRolePermissions();
     }
@@ -637,43 +774,348 @@
       shiftLabels: { ...DEFAULT_SHIFT_LABELS },
       posCatalog: { ...DEFAULT_POS_CATALOG },
       customPosCodes: [],
-      holidays: [],
+      holidays: ["2026-01-01", "2026-01-16", "2026-02-16", "2026-02-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-04-03", "2026-04-05", "2026-05-01", "2026-05-14", "2026-05-15", "2026-05-27", "2026-05-28", "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25", "2026-12-24", "2026-12-25", "2027-01-01", "2027-01-05", "2027-01-22", "2027-02-06", "2027-02-07", "2027-03-09", "2027-03-10", "2027-03-11", "2027-03-12", "2027-03-26", "2027-03-28", "2027-05-01", "2027-05-06", "2027-05-17", "2027-05-18", "2027-05-20", "2027-06-01", "2027-06-06", "2027-08-14", "2027-08-17", "2027-12-24", "2027-12-25"],
       adminEmails: [...DEFAULT_ADMIN_EMAILS],
       scheduleNotes: [],
       resigned: [],
       staff: [
-        { id: "st-1", name: "Petugas 1", shortName: "STF-01", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
-        { id: "st-2", name: "Petugas 2", shortName: "STF-02", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
-        { id: "st-3", name: "Petugas 3", shortName: "STF-03", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
-        { id: "st-4", name: "Petugas 4", shortName: "STF-04", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
-        { id: "st-5", name: "Petugas 5", shortName: "STF-05", group: "ROTASI", offset: 4, fixedRole: "", absences: [] },
-        { id: "st-6", name: "Petugas 6", shortName: "STF-06", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
-        { id: "st-7", name: "Petugas 7", shortName: "STF-07", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
-        { id: "st-8", name: "Petugas 8", shortName: "STF-08", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
-        { id: "st-9", name: "Petugas 9", shortName: "STF-09", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
-        { id: "st-10", name: "Petugas 10", shortName: "STF-10", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
-        { id: "st-11", name: "Petugas 11", shortName: "STF-11", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
-        { id: "st-12", name: "Petugas 12", shortName: "STF-12", group: "ROTASI", offset: 4, fixedRole: "", absences: [] },
-        { id: "st-13", name: "Petugas 13", shortName: "STF-13", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
-        { id: "st-14", name: "Petugas 14", shortName: "STF-14", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
-        { id: "st-15", name: "Petugas 15", shortName: "STF-15", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
-        { id: "st-16", name: "Petugas 16", shortName: "STF-16", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
-        { id: "st-17", name: "Petugas 17", shortName: "STF-17", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
-        { id: "st-18", name: "Petugas 18", shortName: "STF-18", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
-        { id: "st-19", name: "Petugas 19", shortName: "STF-19", group: "ROTASI", offset: 4, fixedRole: "", absences: [] },
-        { id: "st-20", name: "Petugas 20", shortName: "STF-20", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
-        { id: "st-21", name: "Petugas 21", shortName: "STF-21", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
-        { id: "st-22", name: "Petugas 22", shortName: "STF-22", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
-        { id: "st-23", name: "Petugas 23", shortName: "STF-23", group: "ROTASI", offset: 0, fixedRole: "", absences: [] },
-        { id: "st-24", name: "Petugas 24", shortName: "STF-24", group: "ROTASI", offset: 1, fixedRole: "", absences: [] },
-        { id: "st-25", name: "Petugas 25", shortName: "STF-25", group: "ROTASI", offset: 2, fixedRole: "", absences: [] },
-        { id: "st-26", name: "Petugas 26", shortName: "STF-26", group: "ROTASI", offset: 3, fixedRole: "", absences: [] },
-        { id: "st-27", name: "Petugas 27", shortName: "STF-27", group: "ROTASI", offset: 4, fixedRole: "", absences: [] },
-        { id: "st-28", name: "Petugas 28", shortName: "STF-28", group: "ROTASI", offset: 5, fixedRole: "", absences: [] },
-        { id: "st-29", name: "Petugas 29", shortName: "STF-29", group: "ROTASI", offset: 6, fixedRole: "", absences: [] },
-        { id: "st-30", name: "Petugas 30", shortName: "STF-30", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
-        { id: "st-31", name: "Petugas 31", shortName: "STF-31", group: "ROTASI", offset: 0, fixedRole: "", absences: [] }
-      ],
+        {
+                "id": "st-1",
+                "name": "ENENG NURYANTI,STr.Kes",
+                "shortName": "ENENG",
+                "group": "TETAP",
+                "offset": 0,
+                "fixedRole": "ALWAYS_NT",
+                "absences": []
+        },
+        {
+                "id": "st-2",
+                "name": "LINDA HANDAYANI,STr.Kes",
+                "shortName": "LINDA",
+                "group": "TETAP",
+                "offset": 0,
+                "fixedRole": "NT_AWAL_AKHIR",
+                "absences": []
+        },
+        {
+                "id": "st-3",
+                "name": "RINA KARTIKA SARI, S.Si",
+                "shortName": "RINA",
+                "group": "TETAP",
+                "offset": 0,
+                "fixedRole": "RINA_VALIDATOR",
+                "absences": []
+        },
+        {
+                "id": "st-4",
+                "name": "MELLIA YUSWANTI, S.ST",
+                "shortName": "MELLIA",
+                "group": "TETAP",
+                "offset": 0,
+                "fixedRole": "MELLIA_FLEX",
+                "absences": []
+        },
+        {
+                "id": "st-5",
+                "name": "EDISON SARAGIH, S.ST",
+                "shortName": "EDISON",
+                "group": "TETAP",
+                "offset": 0,
+                "fixedRole": "ALWAYS_KIMIA1",
+                "absences": []
+        },
+        {
+                "id": "st-6",
+                "name": "VENY YUNITIN, Amd. AK",
+                "shortName": "VENY",
+                "group": "NONSHIFT",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-7",
+                "name": "ASEP RISMUNANDAR,Amd.AK",
+                "shortName": "ASEP",
+                "group": "NONSHIFT",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-8",
+                "name": "AGRIYANI,Amd. AK",
+                "shortName": "AGRIYANI",
+                "group": "ROTASI",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-9",
+                "name": "AHMAD DARIANSYA PUTRA,Amd.AK",
+                "shortName": "AHMAD",
+                "group": "ROTASI",
+                "offset": 1,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-10",
+                "name": "ACHMAD KURNIADI,Amd.AK",
+                "shortName": "ACHMAD",
+                "group": "ROTASI",
+                "offset": 2,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-11",
+                "name": "ANNAS SETIANSYAH,Amd.AK",
+                "shortName": "ANNAS",
+                "group": "ROTASI",
+                "offset": 3,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-12",
+                "name": "DERI TAUFIK MUNANDAR,Amd.AK",
+                "shortName": "DERI",
+                "group": "ROTASI",
+                "offset": 4,
+                "fixedRole": "",
+                "absences": [
+                        {
+                                "type": "IB",
+                                "start": "2026-12-01",
+                                "end": "2027-11-30",
+                                "note": "Izin Belajar Jumat & Sabtu"
+                        }
+                ]
+        },
+        {
+                "id": "st-13",
+                "name": "DINI AYUDI PURNAMI,Amd.AK",
+                "shortName": "DINI",
+                "group": "ROTASI",
+                "offset": 5,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-14",
+                "name": "ELLENA NUR FITRIANI,Amd.AK",
+                "shortName": "ELLENA",
+                "group": "ROTASI",
+                "offset": 6,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-15",
+                "name": "HUDRIANI HASANAH,Amd.AK",
+                "shortName": "HUDRIANI",
+                "group": "ROTASI",
+                "offset": 7,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-16",
+                "name": "MUTIARA BUDIAWATI,S.Si",
+                "shortName": "MUTIARA",
+                "group": "ROTASI",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-17",
+                "name": "NITA CARLINA EFENDI, Amd. AK",
+                "shortName": "NITA",
+                "group": "ROTASI",
+                "offset": 1,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-18",
+                "name": "NOVA YUNITA HARDIYANTI,Amd.AK",
+                "shortName": "NOVA",
+                "group": "ROTASI",
+                "offset": 2,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-19",
+                "name": "NOVAN NOVIAN S, STr. Kes",
+                "shortName": "NOVAN",
+                "group": "ROTASI",
+                "offset": 3,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-20",
+                "name": "RIMA,Amd.AK",
+                "shortName": "RIMA",
+                "group": "ROTASI",
+                "offset": 4,
+                "fixedRole": "",
+                "absences": [
+                        {
+                                "type": "IB",
+                                "start": "2026-12-01",
+                                "end": "2027-11-30",
+                                "note": "Izin Belajar Jumat & Sabtu"
+                        }
+                ]
+        },
+        {
+                "id": "st-21",
+                "name": "SITI NURHAENI,Amd.AK",
+                "shortName": "SITI NURHAENI",
+                "group": "ROTASI",
+                "offset": 5,
+                "fixedRole": "SITI_VALIDATOR",
+                "absences": []
+        },
+        {
+                "id": "st-22",
+                "name": "ZABAR SONTANI,STr.Kes",
+                "shortName": "ZABAR",
+                "group": "ROTASI",
+                "offset": 6,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-23",
+                "name": "BELLA SALSABILA, Amd. AK",
+                "shortName": "BELLA",
+                "group": "NONSHIFT",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": [
+                        {
+                                "type": "CT",
+                                "start": "2026-12-01",
+                                "end": "2026-12-30",
+                                "note": "Cuti melahirkan"
+                        }
+                ]
+        },
+        {
+                "id": "st-24",
+                "name": "IVAN NURJAMAN, Amd. AK",
+                "shortName": "IVAN",
+                "group": "ROTASI",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-25",
+                "name": "ANDITA MIA CAHYA FATIMAH, Amd. AK.",
+                "shortName": "ANDITA",
+                "group": "ROTASI",
+                "offset": 1,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-26",
+                "name": "FANAITSYA RATU QOBULIA, S. Tr. Kes",
+                "shortName": "FANAITSYA",
+                "group": "ROTASI",
+                "offset": 2,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-27",
+                "name": "NURI MUTIARA SULAM, S. Tr. Kes",
+                "shortName": "NURI",
+                "group": "ROTASI",
+                "offset": 3,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-28",
+                "name": "SITI RAHMATUL UMMAH, Amd. Kes",
+                "shortName": "SITI RAHMATUL",
+                "group": "ROTASI",
+                "offset": 4,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-29",
+                "name": "RESI HARTINI, Amd. AK.",
+                "shortName": "RESI",
+                "group": "ROTASI",
+                "offset": 5,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-30",
+                "name": "SOPI SETIAWATI, Amd. AK",
+                "shortName": "SOPI",
+                "group": "ROTASI",
+                "offset": 6,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-31",
+                "name": "TSANI SUCI SYAHARANI. Amd. AK.",
+                "shortName": "TSANI",
+                "group": "ROTASI",
+                "offset": 7,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-m1",
+                "name": "WINI WAHYUNI",
+                "shortName": "WINI",
+                "group": "MIKRO_TETAP",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-m2",
+                "name": "NEWAGENTA",
+                "shortName": "NEWAGENTA",
+                "group": "MIKRO_ROTASI",
+                "offset": 0,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-m3",
+                "name": "SHINTA",
+                "shortName": "SHINTA",
+                "group": "MIKRO_ROTASI",
+                "offset": 1,
+                "fixedRole": "",
+                "absences": []
+        },
+        {
+                "id": "st-m4",
+                "name": "RINI",
+                "shortName": "RINI",
+                "group": "MIKRO_ROTASI",
+                "offset": 2,
+                "fixedRole": "",
+                "absences": []
+        }
+],
       overrides: {},
       manualOvertime: {},
       handovers: []
@@ -1083,8 +1525,8 @@
         }
       } catch (e) {}
       state.holidays = mergeHolidays(state.holidays);
-      state.scheduleNotes = [];
-      state.manualOvertime = {};
+      if (!Array.isArray(state.scheduleNotes)) state.scheduleNotes = [];
+      if (!state.manualOvertime || typeof state.manualOvertime !== "object") state.manualOvertime = {};
     }
 
     function syncDynamicSelects() {
@@ -1322,7 +1764,7 @@
       });
 
       document.getElementById("homeNoteText").value = "";
-      persistLocal();
+      saveAndSync(true);
       renderHomeTab();
     }
 
@@ -1349,7 +1791,7 @@
           cur = new Date(cur.getTime() + 86400000);
         }
         n.applied = true;
-        persistLocal();
+        saveAndSync(true);
         renderAll();
         alert("Catatan pesanan berhasil diterapkan ke matriks jadwal!");
       });
@@ -1357,7 +1799,7 @@
 
     function deleteScheduleNote(noteId) {
       state.scheduleNotes = (state.scheduleNotes || []).filter(x => x.id !== noteId);
-      persistLocal();
+      saveAndSync(true);
       renderHomeTab();
     }
 
@@ -1797,7 +2239,7 @@
         };
       }
 
-      persistLocal();
+      saveAndSync(true);
       closeModal("cellModal");
       renderAll();
     }
@@ -1808,7 +2250,7 @@
       if (state.overrides?.[date]?.[staffId]) {
         delete state.overrides[date][staffId];
       }
-      persistLocal();
+      saveAndSync(true);
       closeModal("cellModal");
       renderAll();
     }
@@ -1971,7 +2413,7 @@
 
       hrsEl.value = "";
       noteEl.value = "";
-      persistLocal();
+      saveAndSync(true);
       renderAll();
       alert(`Berhasil menambah +${added} jam lembur untuk bulan ${state.month}. Hak/Tabungan L otomatis diperbarui.`);
     }
@@ -1981,7 +2423,7 @@
       if (!sel || !sel.value) return;
       if (state.manualOvertime?.[state.month]?.[sel.value]) {
         delete state.manualOvertime[state.month][sel.value];
-        persistLocal();
+        saveAndSync(true);
         renderAll();
       }
     }
@@ -2095,7 +2537,7 @@
         }
       });
 
-      persistLocal();
+      saveAndSync(true);
       renderAll();
       alert(`Alokasi otomatis selesai: ${assignedExtraL} hari L ditempatkan tanpa melanggar kuota minimal. Sisa hak (termasuk dari lembur) tersimpan sebagai Tabungan L (+).`);
     }
@@ -2106,7 +2548,7 @@
       monthDays.forEach(d => {
         if (state.overrides?.[d.date]) delete state.overrides[d.date];
       });
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2154,7 +2596,7 @@
           ? "Belum ada staf resign tercatat."
           : state.resigned.map(r => `<div class="flex items-center justify-between py-1 border-b">
               <span><b>${r.name}</b> (${r.group}) — Resign: ${r.resignDate || "-"}</span>
-              <button data-admin-only="true" onclick="requireAdmin(() => restoreResignedStaff('${r.id}'))" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px]">Aktifkan Kembali</button>
+              <button data-admin-only="true" onclick="requireAdmin(() => restoreResignedStaff('${r.id}'))" class="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px]">Aktifkan Kembali</button>
             </div>`).join("");
       }
       applyRolePermissions();
@@ -2236,7 +2678,7 @@
         st.absences.push({ type: absType, start: absStart, end: absEnd, note: absNote });
       }
 
-      persistLocal();
+      saveAndSync(true);
       closeModal("staffModal");
       renderAll();
     }
@@ -2250,7 +2692,7 @@
       if (!state.resigned) state.resigned = [];
       state.resigned.push(st);
       state.staff.splice(idx, 1);
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2261,7 +2703,7 @@
       delete st.resignDate;
       state.staff.push(st);
       state.resigned.splice(idx, 1);
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2309,7 +2751,7 @@
       } else {
         state.handovers.unshift(item);
       }
-      persistLocal();
+      saveAndSync(true);
       renderHandoverRekap();
       alert("Laporan HandOver berhasil disimpan.");
     }
@@ -2376,14 +2818,14 @@
           state.shiftLabels[code] = val || DEFAULT_SHIFT_LABELS[code];
         }
       });
-      persistLocal();
+      saveAndSync(true);
       renderAll();
       alert("Nama/label shift berhasil disimpan.");
     }
 
     function resetShiftLabelsDefault() {
       state.shiftLabels = { ...DEFAULT_SHIFT_LABELS };
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2431,7 +2873,7 @@
       }
       codeEl.value = "";
       descEl.value = "";
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2439,14 +2881,14 @@
       if (DEFAULT_POS_CATALOG[code]) return;
       state.customPosCodes = (state.customPosCodes || []).filter(x => x !== code);
       if (state.posCatalog && state.posCatalog[code]) delete state.posCatalog[code];
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
     function resetPosConfigDefault() {
       state.posCatalog = { ...DEFAULT_POS_CATALOG };
       state.customPosCodes = [];
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2467,6 +2909,13 @@
       document.getElementById("cfgMinOther").value = state.quota.minOther;
       document.getElementById("cfgOvertimeHoursPerL").value = getOvertimeRate();
       document.getElementById("cfgClientId").value = localStorage.getItem("atlm_gdrive_client_id") || "";
+
+      const urlInp = document.getElementById("cfgAppsScriptUrl");
+      const pinInp = document.getElementById("cfgAdminPinInput");
+      const pinStatus = document.getElementById("adminPinStatusLabel");
+      if (urlInp) urlInp.value = getAppsScriptUrl();
+      if (pinInp) pinInp.value = getAdminPin();
+      if (pinStatus) pinStatus.textContent = getAdminPin() ? "PIN aktif" : "Tanpa PIN";
 
       const holEl = document.getElementById("holidayListContainer");
       if (holEl) {
@@ -2489,13 +2938,13 @@
       if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
       if (!state.adminEmails.includes(em)) state.adminEmails.push(em);
       inp.value = "";
-      persistLocal();
+      saveAndSync(true);
       renderAdminSettings();
     }
 
     function removeAdminEmail(em) {
       state.adminEmails = getAdminEmailsList().filter(x => x !== em);
-      persistLocal();
+      saveAndSync(true);
       renderAdminSettings();
     }
 
@@ -2506,7 +2955,7 @@
       state.quota.overtimeHoursPerL = Math.max(1, Number(document.getElementById("cfgOvertimeHoursPerL").value) || 7);
       const cid = (document.getElementById("cfgClientId")?.value || "").trim();
       try { localStorage.setItem("atlm_gdrive_client_id", cid); } catch (e) {}
-      persistLocal();
+      saveAndSync(true);
       renderAll();
     }
 
@@ -2514,14 +2963,14 @@
       const val = document.getElementById("newHolidayDateInput").value;
       if (!val) return;
       state.holidays = mergeHolidays([...(state.holidays || []), val]);
-      persistLocal();
+      saveAndSync(true);
       renderAdminSettings();
       renderAll();
     }
 
     function removeHolidayDate(ds) {
       state.holidays = (state.holidays || []).filter(x => x !== ds);
-      persistLocal();
+      saveAndSync(true);
       renderAdminSettings();
       renderAll();
     }
@@ -2702,6 +3151,10 @@
       startHomeClock();
       renderAll();
       switchTab("home");
+
+      if (getAppsScriptUrl()) {
+        pullFromCloud(false);
+      }
     });
   </script>
 </body>
