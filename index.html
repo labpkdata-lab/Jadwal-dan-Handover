@@ -539,13 +539,13 @@
       IZN: "Izin",
       IB: "Izin Belajar",
       DL: "Dinas Luar",
-      B: "Bintang"
+      B: "Bintang (10.00-17.00)"
     };
     const DEFAULT_POS_CATALOG = {
-      SI: "Sampling / Imunologi-Serologi 1",
-      SI2: "Sampling / Imunologi-Serologi 2",
-      SP: "Spesimen 1",
-      SP2: "Spesimen 2",
+      SI: "Sampling IGD 1",
+      SI2: "Sampling IGD 2",
+      SP: "Sampling Poli 1",
+      SP2: "Sampling Poli 2",
       V: "Validator",
       H: "Hematologi 1",
       H2: "Hematologi 2",
@@ -554,7 +554,7 @@
       SR1: "Serologi / Rutin 1",
       SR2: "Serologi / Rutin 2",
       U: "Urinalisa",
-      PS: "Parasitologi / Feses",
+      PS: "Preparasi Sampel",
       NT: "Non-Teknis Utama",
       NT2: "Non-Teknis 2",
       NT3: "Non-Teknis 3",
@@ -563,12 +563,12 @@
       LP2: "Pelayanan / Pos Jaga 2",
       LP3: "Pelayanan / Pos Jaga 3",
       LP4: "Pelayanan / Pos Jaga 4",
-      CAD: "Cadangan"
+      OC: "Oncall"
     };
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
-    const DEFAULT_POS_WEEKDAY = ["SI", "SP", "V", "H", "K", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "CAD"];
-    const DEFAULT_POS_SAT = ["SI", "SP", "V", "H", "K", "SR1", "U", "LP1", "LP2", "CAD"];
-    const DEFAULT_POS_SUN = ["SI", "V", "H", "K", "LP1", "LP2", "CAD"];
+    const DEFAULT_POS_WEEKDAY = ["SI", "SP", "V", "H", "K", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "OC"];
+    const DEFAULT_POS_SAT = ["H", "K", "SR1", "U", "SI", "OC"];
+    const DEFAULT_POS_SUN = ["SI", "SI2", "H", "K", "OC"];
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
@@ -1474,12 +1474,29 @@
         }
 
         let posPool = [];
+        const isFullRedDay = Boolean(dObj && dObj.isSundayOrHoliday);
         if (shiftCode === "P") {
-          if (dObj && dObj.isSundayOrHoliday) posPool = [...DEFAULT_POS_SUN];
+          if (isFullRedDay) posPool = [...DEFAULT_POS_SUN];
           else if (dObj && dObj.isSaturday) posPool = [...DEFAULT_POS_SAT];
           else posPool = [...DEFAULT_POS_WEEKDAY];
+        } else if (shiftCode === "S") {
+          if (isFullRedDay) {
+            posPool = ["SI", "SI2", "H", "K", "OC"];
+          } else if (active.length <= 4) {
+            posPool = ["SI", "SI2", "H", "K", "OC"];
+          } else {
+            posPool = ["SI", "SI2", "H", "K", "OC"];
+          }
+        } else if (shiftCode === "M") {
+          if (isFullRedDay) {
+            posPool = ["SI", "SI2", "H", "K", "OC"];
+          } else if (active.length <= 3) {
+            posPool = ["SI", "H", "K", "OC"];
+          } else {
+            posPool = ["SI", "SI2", "H", "K", "OC"];
+          }
         } else {
-          posPool = ["SI", "LP1", "LP2", "LP3", "SI2", "LP4", "CAD"];
+          posPool = ["SI", "SI2", "H", "K", "OC"];
         }
 
         const availablePool = posPool.filter(p => !usedPos.has(p));
@@ -1491,12 +1508,12 @@
             const rotatedIdx = (idx + daySeed) % availablePool.length;
             let chosen = availablePool[rotatedIdx];
             if (usedPos.has(chosen)) {
-              chosen = availablePool.find(p => !usedPos.has(p)) || "CAD";
+              chosen = availablePool.find(p => !usedPos.has(p)) || "OC";
             }
             assignedPos[item.staff.id] = chosen;
             usedPos.add(chosen);
           } else {
-            assignedPos[item.staff.id] = "CAD";
+            assignedPos[item.staff.id] = "OC";
           }
         });
 
