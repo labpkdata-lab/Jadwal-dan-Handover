@@ -585,9 +585,9 @@
       OC: "Oncall"
     };
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
-    const DEFAULT_POS_WEEKDAY = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "LP4", "OC"];
-    const DEFAULT_POS_SAT = ["SI", "SI2", "H", "H2", "K", "K2", "SR1", "U", "LP1", "LP2", "OC"];
-    const DEFAULT_POS_SUN = ["SI", "SI2", "LP1", "LP2", "LP3", "LP4", "OC"];
+    const DEFAULT_POS_WEEKDAY = ["V", "H", "K", "SI", "SP", "SP2", "SR1", "SR2", "U", "PS", "K2", "SI2", "H2", "OC"];
+    const DEFAULT_POS_SAT = ["H", "K", "SI", "SR1", "U", "PS", "K2", "SI2", "H2", "OC"];
+    const DEFAULT_POS_SUN = ["SI", "LP1", "SI2", "LP2", "LP3", "LP4", "OC"];
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
@@ -1561,11 +1561,14 @@
 
         if (shiftCode === "P") {
           if (isFullRedDay) {
+            // Shift Pagi tanggal merah/Minggu: boleh ada LP1-LP4
             priorityPool = ["SI", "LP1", "SI2", "LP2", "LP3", "LP4", "OC"];
           } else if (isSat) {
-            priorityPool = ["SI", "H", "K", "SR1", "U", "LP1", "SI2", "H2", "K2", "LP2", "PS", "OC"];
+            // Shift Pagi Sabtu (bukan tanggal merah): ikuti urutan prioritas Pagi tanpa LP
+            priorityPool = ["H", "K", "SI", "SR1", "U", "PS", "K2", "SI2", "H2", "OC"];
           } else {
-            priorityPool = ["V", "SI", "SP", "H", "K", "SR1", "U", "PS", "LP1", "SI2", "SP2", "H2", "K2", "SR2", "LP2", "LP3", "LP4", "OC"];
+            // Shift Pagi Senin-Jumat: V (jika belum terisi), lalu H, K1(K), SI1(SI), SP1(SP), SP2, SR1, SR2, U, PS, K2, SI2, H2, lalu OC (tanpa LP)
+            priorityPool = ["V", "H", "K", "SI", "SP", "SP2", "SR1", "SR2", "U", "PS", "K2", "SI2", "H2", "OC"];
           }
         } else if (shiftCode === "S") {
           // Shift Siang: 2 SI + maksimal 3 LP (LP1, LP2, LP3), selebihnya OC
