@@ -98,15 +98,7 @@
             </div>
             <form onsubmit="addHomeScheduleNote(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <select id="homeNoteStaffSelect" class="px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]"></select>
-              <select id="homeNoteTypeSelect" class="px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]">
-                <option value="L">L (Libur)</option>
-                <option value="CT">CT (Cuti)</option>
-                <option value="SKT">SKT (Sakit)</option>
-                <option value="IZN">IZN (Izin)</option>
-                <option value="IB">IB (Izin Belajar)</option>
-                <option value="DL">DL (Dinas Luar)</option>
-                <option value="TUKAR">TUKAR (Catatan Tukar)</option>
-              </select>
+              <select id="homeNoteTypeSelect" class="px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]"></select>
               <input id="homeNoteStart" type="date" class="px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]" />
               <input id="homeNoteEnd" type="date" class="px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]" />
               <input id="homeNoteText" type="text" placeholder="Keterangan catatan..." class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-[#dce3d2] bg-[#fafbf8]" />
@@ -199,11 +191,7 @@
           </div>
           <div>
             <label class="block font-semibold mb-1">Shift</label>
-            <select id="hoShift" onchange="autoFillHandoverStaff()" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]">
-              <option value="P">Pagi (P)</option>
-              <option value="S">Siang (S)</option>
-              <option value="M">Malam (M)</option>
-            </select>
+            <select id="hoShift" onchange="autoFillHandoverStaff()" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]"></select>
           </div>
           <div>
             <label class="block font-semibold mb-1">Tanggal</label>
@@ -351,13 +339,49 @@
           <div id="holidayListContainer" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"></div>
 
           <div class="pt-3 border-t border-[#eef2e6] space-y-2">
-            <h3 class="font-bold text-[#2f3a22]">Email Admin</h3>
+            <h3 class="font-bold text-[#2f3a22]">Catatan Role &amp; Akses Lokal</h3>
+            <p class="text-[11px] text-slate-600">Role tersimpan di browser perangkat ini tanpa login akun. Untuk sinkronisasi lintas perangkat, gunakan Export/Import JSON/Excel.</p>
             <div class="flex items-center gap-2">
-              <input id="newAdminEmailInput" type="email" placeholder="admin@rs.com" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+              <input id="newAdminEmailInput" type="email" placeholder="label-admin@rs.com" class="flex-1 px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
               <button data-admin-only="true" type="button" onclick="requireAdmin(addAdminEmail)" class="px-3 py-1.5 rounded-lg bg-[#4d5d3b] text-white font-semibold">Tambah</button>
             </div>
             <div id="adminEmailListContainer" class="space-y-1.5"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- Panel Admin: Edit Nama Shift & Pos Bagian -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div class="bg-white rounded-2xl border border-[#dce3d2] p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-[#2f3a22]">Pengaturan Nama / Label Shift (Admin)</h2>
+              <p class="text-[11px] text-[#566447]">Ubah nama panjang shift agar sesuai istilah resmi di unit/laboratorium Anda.</p>
+            </div>
+            <button data-admin-only="true" type="button" onclick="requireAdmin(resetShiftLabelsDefault)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Reset Label</button>
+          </div>
+          <div id="shiftLabelsEditorContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1"></div>
+          <button data-admin-only="true" type="button" onclick="requireAdmin(saveShiftLabelsConfig)" class="px-3.5 py-1.5 rounded-lg bg-[#4d5d3b] hover:bg-[#3d4b2f] text-white font-semibold">
+            Simpan Nama Shift
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-[#dce3d2] p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-[#2f3a22]">Pengaturan Pos Bagian &amp; Keterangan (Admin)</h2>
+              <p class="text-[11px] text-[#566447]">Tambah/edit kode pos dan arti/keterangan pos yang muncul di rekap &amp; override sel.</p>
+            </div>
+            <button data-admin-only="true" type="button" onclick="requireAdmin(resetPosConfigDefault)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Reset Pos</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="newPosCodeInput" type="text" placeholder="Kode (mis: LAB1)" class="w-28 px-2.5 py-1.5 rounded-lg border border-[#dce3d2] uppercase" />
+            <input id="newPosDescInput" type="text" placeholder="Nama/fungsi pos (mis: Kimia Otomatik)" class="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+            <button data-admin-only="true" type="button" onclick="requireAdmin(addOrUpdatePosConfig)" class="px-3 py-1.5 rounded-lg bg-[#4d5d3b] hover:bg-[#3d4b2f] text-white font-semibold">
+              + Simpan Pos
+            </button>
+          </div>
+          <div id="posConfigListContainer" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
         </div>
       </div>
 
@@ -386,19 +410,7 @@
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="block font-semibold mb-1">Kode Shift / Absen</label>
-          <select id="cellCodeSelect" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]">
-            <option value="P">P (Pagi)</option>
-            <option value="S">S (Siang)</option>
-            <option value="M">M (Malam)</option>
-            <option value="L">L (Libur)</option>
-            <option value="#"># (Tukaran/Penyesuaian)</option>
-            <option value="CT">CT (Cuti)</option>
-            <option value="SKT">SKT (Sakit)</option>
-            <option value="IZN">IZN (Izin)</option>
-            <option value="IB">IB (Izin Belajar)</option>
-            <option value="DL">DL (Dinas Luar)</option>
-            <option value="B">B (Bintang)</option>
-          </select>
+          <select id="cellCodeSelect" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]"></select>
         </div>
         <div>
           <label class="block font-semibold mb-1">Tambahan Jam Lembur</label>
@@ -406,31 +418,7 @@
         </div>
         <div>
           <label class="block font-semibold mb-1">Override Pos (Opsional)</label>
-          <select id="cellPosSelect" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]">
-            <option value="">Otomatis</option>
-            <option value="SI">SI</option>
-            <option value="SI2">SI2</option>
-            <option value="SP">SP</option>
-            <option value="SP2">SP2</option>
-            <option value="V">V</option>
-            <option value="H">H</option>
-            <option value="H2">H2</option>
-            <option value="K">K</option>
-            <option value="K2">K2</option>
-            <option value="SR1">SR1</option>
-            <option value="SR2">SR2</option>
-            <option value="U">U</option>
-            <option value="PS">PS</option>
-            <option value="NT">NT</option>
-            <option value="NT2">NT2</option>
-            <option value="NT3">NT3</option>
-            <option value="NT4">NT4</option>
-            <option value="LP1">LP1</option>
-            <option value="LP2">LP2</option>
-            <option value="LP3">LP3</option>
-            <option value="LP4">LP4</option>
-            <option value="CAD">CAD</option>
-          </select>
+          <select id="cellPosSelect" class="w-full px-2.5 py-2 rounded-lg border border-[#dce3d2]"></select>
         </div>
         <div>
           <label class="block font-semibold mb-1">Catatan</label>
@@ -507,13 +495,7 @@
       <div class="pt-2 border-t space-y-2">
         <div class="font-bold text-[#2f3a22]">Tambah Rentang Absen / Cuti</div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <select id="absTypeSelect" class="px-2 py-1.5 rounded-lg border border-[#dce3d2]">
-            <option value="CT">CT</option>
-            <option value="SKT">SKT</option>
-            <option value="IZN">IZN</option>
-            <option value="IB">IB</option>
-            <option value="DL">DL</option>
-          </select>
+          <select id="absTypeSelect" class="px-2 py-1.5 rounded-lg border border-[#dce3d2]"></select>
           <input id="absStart" type="date" class="px-2 py-1.5 rounded-lg border border-[#dce3d2]" />
           <input id="absEnd" type="date" class="px-2 py-1.5 rounded-lg border border-[#dce3d2]" />
           <input id="absNote" type="text" placeholder="Keterangan" class="px-2 py-1.5 rounded-lg border border-[#dce3d2]" />
@@ -530,23 +512,73 @@
 
   <script>
     const ROTATION_CYCLE = ["P", "P", "S", "S", "M", "M", "L", "L"];
-    const ABSENCE_LABELS = {
+    const DEFAULT_SHIFT_LABELS = {
+      P: "Pagi",
+      S: "Siang",
+      M: "Malam",
+      L: "Libur",
+      "#": "Tukaran / Penyesuaian",
       CT: "Cuti",
       SKT: "Sakit",
       IZN: "Izin",
       IB: "Izin Belajar",
-      DL: "Dinas Luar"
+      DL: "Dinas Luar",
+      B: "Bintang"
+    };
+    const DEFAULT_POS_CATALOG = {
+      SI: "Sampling / Imunologi-Serologi 1",
+      SI2: "Sampling / Imunologi-Serologi 2",
+      SP: "Spesimen 1",
+      SP2: "Spesimen 2",
+      V: "Validator",
+      H: "Hematologi 1",
+      H2: "Hematologi 2",
+      K: "Kimia Klinik 1",
+      K2: "Kimia Klinik 2",
+      SR1: "Serologi / Rutin 1",
+      SR2: "Serologi / Rutin 2",
+      U: "Urinalisa",
+      PS: "Parasitologi / Feses",
+      NT: "Non-Teknis Utama",
+      NT2: "Non-Teknis 2",
+      NT3: "Non-Teknis 3",
+      NT4: "Non-Teknis 4",
+      LP1: "Pelayanan / Pos Jaga 1",
+      LP2: "Pelayanan / Pos Jaga 2",
+      LP3: "Pelayanan / Pos Jaga 3",
+      LP4: "Pelayanan / Pos Jaga 4",
+      CAD: "Cadangan"
     };
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
-    const POS_LIST_WEEKDAY = ["SI", "SP", "V", "H", "K", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "CAD"];
-    const POS_LIST_SAT = ["SI", "SP", "V", "H", "K", "SR1", "U", "LP1", "LP2", "CAD"];
-    const POS_LIST_SUN = ["SI", "V", "H", "K", "LP1", "LP2", "CAD"];
+    const DEFAULT_POS_WEEKDAY = ["SI", "SP", "V", "H", "K", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "CAD"];
+    const DEFAULT_POS_SAT = ["SI", "SP", "V", "H", "K", "SR1", "U", "LP1", "LP2", "CAD"];
+    const DEFAULT_POS_SUN = ["SI", "V", "H", "K", "LP1", "LP2", "CAD"];
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
 
     function normalizeShiftCode(code) {
       return String(code || "").trim().toUpperCase();
+    }
+
+    function getShiftLabel(code) {
+      const c = normalizeShiftCode(code);
+      return state.shiftLabels?.[c] || DEFAULT_SHIFT_LABELS[c] || c;
+    }
+
+    function getPosCatalog() {
+      return { ...DEFAULT_POS_CATALOG, ...(state.posCatalog || {}) };
+    }
+
+    function getAllPosCodes() {
+      const cat = getPosCatalog();
+      const custom = Array.isArray(state.customPosCodes) ? state.customPosCodes : [];
+      return Array.from(new Set([...Object.keys(DEFAULT_POS_CATALOG), ...custom, ...Object.keys(cat)]));
+    }
+
+    function getPosDesc(code) {
+      const c = String(code || "").trim().toUpperCase();
+      return getPosCatalog()[c] || c;
     }
 
     function getAdminEmailsList() {
@@ -602,6 +634,9 @@
         minOther: 5,
         overtimeHoursPerL: 7
       },
+      shiftLabels: { ...DEFAULT_SHIFT_LABELS },
+      posCatalog: { ...DEFAULT_POS_CATALOG },
+      customPosCodes: [],
       holidays: [],
       adminEmails: [...DEFAULT_ADMIN_EMAILS],
       scheduleNotes: [],
@@ -639,39 +674,7 @@
         { id: "st-30", name: "Petugas 30", shortName: "STF-30", group: "ROTASI", offset: 7, fixedRole: "", absences: [] },
         { id: "st-31", name: "Petugas 31", shortName: "STF-31", group: "ROTASI", offset: 0, fixedRole: "", absences: [] }
       ],
-      overrides: {
-        "2026-12-01": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-02": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-03": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "P", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "M", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "P", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "S", "note": "", "pos": "" }, "st-20": { "code": "S", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "B", "note": "Bintang", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-04": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "M", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "B", "note": "Bintang", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-05": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "M", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "B", "note": "Bintang", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "S", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-06": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "B", "note": "Bintang", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "M", "note": "", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "P", "note": "", "pos": "" } },
-        "2026-12-07": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "CT", "note": "Cuti", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "M", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "P", "note": "", "pos": "" }, "st-31": { "code": "B", "note": "Bintang", "pos": "" } },
-        "2026-12-08": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "CT", "note": "Cuti", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "B", "note": "Bintang", "pos": "" }, "st-26": { "code": "P", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "M", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "S", "note": "", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-09": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "CT", "note": "Cuti", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "S", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "P", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "M", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "B", "note": "Bintang", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-10": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "P", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "B", "note": "Bintang", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "M", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "S", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-11": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "S", "note": "", "pos": "" }, "st-14": { "code": "S", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "B", "note": "Bintang", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "M", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-12": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "S", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "P", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "M", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "B", "note": "Bintang", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "P", "note": "", "pos": "" } },
-        "2026-12-13": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "B", "note": "Bintang", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "M", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-14": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "CT", "note": "Cuti", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "S", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "B", "note": "Bintang", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "P", "note": "", "pos": "" } },
-        "2026-12-15": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "CT", "note": "Cuti", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "S", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "B", "note": "Bintang", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-16": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "CT", "note": "Cuti", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "B", "note": "Bintang", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "M", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "P", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-17": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "CT", "note": "Cuti", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "P", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "S", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "M", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "P", "note": "", "pos": "" }, "st-31": { "code": "B", "note": "Bintang", "pos": "" } },
-        "2026-12-18": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "CT", "note": "Cuti", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "S", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "B", "note": "Bintang", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "M", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "S", "note": "", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-19": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "CT", "note": "Cuti", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "S", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "M", "note": "", "pos": "" }, "st-29": { "code": "B", "note": "Bintang", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-20": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "M", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "B", "note": "Bintang", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-21": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "M", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "M", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "B", "note": "Bintang", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-22": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "P", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "B", "note": "Bintang", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-23": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "P", "note": "", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "P", "note": "", "pos": "" }, "st-12": { "code": "B", "note": "Bintang", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "P", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "M", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "P", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "P", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-24": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "S", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "S", "note": "", "pos": "" }, "st-15": { "code": "M", "note": "", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "B", "note": "Bintang", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "P", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "P", "note": "", "pos": "" }, "st-31": { "code": "S", "note": "", "pos": "" } },
-        "2026-12-25": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "S", "note": "", "pos": "" }, "st-10": { "code": "P", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "S", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "M", "note": "", "pos": "" }, "st-16": { "code": "M", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "L", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "M", "note": "", "pos": "" }, "st-27": { "code": "P", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "S", "note": "", "pos": "" }, "st-31": { "code": "B", "note": "Bintang", "pos": "" } },
-        "2026-12-26": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "CT", "note": "Cuti", "pos": "" }, "st-7": { "code": "CT", "note": "Cuti", "pos": "" }, "st-8": { "code": "M", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-13": { "code": "B", "note": "Bintang", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "P", "note": "", "pos": "" }, "st-19": { "code": "P", "note": "", "pos": "" }, "st-20": { "code": "IB", "note": "Izin Belajar", "pos": "" }, "st-21": { "code": "L", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "S", "note": "", "pos": "" }, "st-28": { "code": "L", "note": "", "pos": "" }, "st-29": { "code": "P", "note": "", "pos": "" }, "st-30": { "code": "S", "note": "", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-27": { "st-1": { "code": "L", "note": "", "pos": "" }, "st-2": { "code": "L", "note": "", "pos": "" }, "st-3": { "code": "L", "note": "", "pos": "" }, "st-4": { "code": "L", "note": "", "pos": "" }, "st-5": { "code": "L", "note": "", "pos": "" }, "st-6": { "code": "L", "note": "", "pos": "" }, "st-7": { "code": "L", "note": "", "pos": "" }, "st-8": { "code": "M", "note": "", "pos": "" }, "st-9": { "code": "M", "note": "", "pos": "" }, "st-10": { "code": "S", "note": "", "pos": "" }, "st-11": { "code": "B", "note": "Bintang", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "M", "note": "", "pos": "" }, "st-15": { "code": "L", "note": "", "pos": "" }, "st-16": { "code": "L", "note": "", "pos": "" }, "st-17": { "code": "S", "note": "", "pos": "" }, "st-18": { "code": "S", "note": "", "pos": "" }, "st-19": { "code": "L", "note": "", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "P", "note": "", "pos": "" }, "st-22": { "code": "L", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "P", "note": "", "pos": "" }, "st-25": { "code": "L", "note": "", "pos": "" }, "st-26": { "code": "L", "note": "", "pos": "" }, "st-27": { "code": "S", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "B", "note": "Bintang", "pos": "" }, "st-31": { "code": "M", "note": "", "pos": "" } },
-        "2026-12-28": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "CT", "note": "Cuti", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "S", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "M", "note": "", "pos": "" }, "st-19": { "code": "CT", "note": "Cuti", "pos": "" }, "st-20": { "code": "M", "note": "", "pos": "" }, "st-21": { "code": "S", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "P", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "P", "note": "", "pos": "" }, "st-29": { "code": "S", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-29": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "CT", "note": "Cuti", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "L", "note": "", "pos": "" }, "st-9": { "code": "L", "note": "", "pos": "" }, "st-10": { "code": "M", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "M", "note": "", "pos": "" }, "st-13": { "code": "L", "note": "", "pos": "" }, "st-14": { "code": "L", "note": "", "pos": "" }, "st-15": { "code": "P", "note": "", "pos": "" }, "st-16": { "code": "P", "note": "", "pos": "" }, "st-17": { "code": "M", "note": "", "pos": "" }, "st-18": { "code": "M", "note": "", "pos": "" }, "st-19": { "code": "CT", "note": "Cuti", "pos": "" }, "st-20": { "code": "M", "note": "", "pos": "" }, "st-21": { "code": "S", "note": "", "pos": "" }, "st-22": { "code": "P", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "S", "note": "", "pos": "" }, "st-25": { "code": "P", "note": "", "pos": "" }, "st-26": { "code": "P", "note": "", "pos": "" }, "st-27": { "code": "M", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "M", "note": "", "pos": "" }, "st-31": { "code": "L", "note": "", "pos": "" } },
-        "2026-12-30": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "CT", "note": "Cuti", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "M", "note": "", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "CT", "note": "Cuti", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "S", "note": "", "pos": "" }, "st-29": { "code": "M", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "P", "note": "", "pos": "" } },
-        "2026-12-31": { "st-1": { "code": "P", "note": "", "pos": "" }, "st-2": { "code": "CT", "note": "Cuti", "pos": "" }, "st-3": { "code": "P", "note": "", "pos": "" }, "st-4": { "code": "P", "note": "", "pos": "" }, "st-5": { "code": "P", "note": "", "pos": "" }, "st-6": { "code": "P", "note": "", "pos": "" }, "st-7": { "code": "P", "note": "", "pos": "" }, "st-8": { "code": "P", "note": "", "pos": "" }, "st-9": { "code": "P", "note": "", "pos": "" }, "st-10": { "code": "L", "note": "", "pos": "" }, "st-11": { "code": "L", "note": "", "pos": "" }, "st-12": { "code": "L", "note": "", "pos": "" }, "st-13": { "code": "P", "note": "", "pos": "" }, "st-14": { "code": "P", "note": "", "pos": "" }, "st-15": { "code": "S", "note": "", "pos": "" }, "st-16": { "code": "S", "note": "", "pos": "" }, "st-17": { "code": "L", "note": "", "pos": "" }, "st-18": { "code": "L", "note": "", "pos": "" }, "st-19": { "code": "CT", "note": "Cuti", "pos": "" }, "st-20": { "code": "L", "note": "", "pos": "" }, "st-21": { "code": "M", "note": "", "pos": "" }, "st-22": { "code": "S", "note": "", "pos": "" }, "st-23": { "code": "CT", "note": "Cuti melahirkan", "pos": "" }, "st-24": { "code": "M", "note": "", "pos": "" }, "st-25": { "code": "S", "note": "", "pos": "" }, "st-26": { "code": "S", "note": "", "pos": "" }, "st-27": { "code": "L", "note": "", "pos": "" }, "st-28": { "code": "M", "note": "", "pos": "" }, "st-29": { "code": "L", "note": "", "pos": "" }, "st-30": { "code": "L", "note": "", "pos": "" }, "st-31": { "code": "P", "note": "", "pos": "" } }
-      },
+      overrides: {},
       manualOvertime: {},
       handovers: []
     };
@@ -815,7 +818,7 @@
 
     function getBaseShiftCode(staff, ds, monthDays) {
       const ab = getStaffAbsenceOnDate(staff, ds);
-      if (ab) return { code: ab.type, note: ab.note || ABSENCE_LABELS[ab.type] || "" };
+      if (ab) return { code: ab.type, note: ab.note || getShiftLabel(ab.type) || "" };
 
       const dt = parseDateUTC(ds);
       const dow = dt.getUTCDay();
@@ -846,9 +849,7 @@
           const daysAfterDec31 = Math.floor((dt.getTime() - Date.UTC(2026, 11, 31)) / 86400000);
           let pos31 = -1;
           const pair = `${d30 || ""}${d31}`;
-          const pairMap = {
-            "PP": 1, "PS": 2, "SS": 3, "SM": 4, "MM": 5, "ML": 6, "LL": 7, "LP": 0
-          };
+          const pairMap = { "PP": 1, "PS": 2, "SS": 3, "SM": 4, "MM": 5, "ML": 6, "LL": 7, "LP": 0 };
           if (pairMap[pair] !== undefined) {
             pos31 = pairMap[pair];
           } else {
@@ -1016,9 +1017,9 @@
 
         let posPool = [];
         if (shiftCode === "P") {
-          if (dObj && dObj.isSundayOrHoliday) posPool = [...POS_LIST_SUN];
-          else if (dObj && dObj.isSaturday) posPool = [...POS_LIST_SAT];
-          else posPool = [...POS_LIST_WEEKDAY];
+          if (dObj && dObj.isSundayOrHoliday) posPool = [...DEFAULT_POS_SUN];
+          else if (dObj && dObj.isSaturday) posPool = [...DEFAULT_POS_SAT];
+          else posPool = [...DEFAULT_POS_WEEKDAY];
         } else {
           posPool = ["SI", "LP1", "LP2", "LP3", "SI2", "LP4", "CAD"];
         }
@@ -1070,6 +1071,9 @@
           if (parsed && Array.isArray(parsed.staff)) {
             state = { ...state, ...parsed };
             state.quota = { overtimeHoursPerL: 7, ...state.quota };
+            state.shiftLabels = { ...DEFAULT_SHIFT_LABELS, ...(parsed.shiftLabels || {}) };
+            state.posCatalog = { ...DEFAULT_POS_CATALOG, ...(parsed.posCatalog || {}) };
+            state.customPosCodes = Array.isArray(parsed.customPosCodes) ? parsed.customPosCodes : [];
             state.holidays = mergeHolidays(state.holidays);
             if (!Array.isArray(state.adminEmails)) state.adminEmails = [...DEFAULT_ADMIN_EMAILS];
             if (!Array.isArray(state.scheduleNotes)) state.scheduleNotes = [];
@@ -1081,6 +1085,47 @@
       state.holidays = mergeHolidays(state.holidays);
       state.scheduleNotes = [];
       state.manualOvertime = {};
+    }
+
+    function syncDynamicSelects() {
+      const noteTypeSel = document.getElementById("homeNoteTypeSelect");
+      if (noteTypeSel) {
+        const cur = noteTypeSel.value || "L";
+        const codes = ["L", "CT", "SKT", "IZN", "IB", "DL"];
+        noteTypeSel.innerHTML = codes.map(c => `<option value="${c}">${c} (${getShiftLabel(c)})</option>`).join("") +
+          `<option value="TUKAR">TUKAR (Catatan Tukar)</option>`;
+        noteTypeSel.value = cur;
+      }
+
+      const hoShiftSel = document.getElementById("hoShift");
+      if (hoShiftSel) {
+        const cur = hoShiftSel.value || "P";
+        hoShiftSel.innerHTML = ["P", "S", "M"].map(c => `<option value="${c}">${getShiftLabel(c)} (${c})</option>`).join("");
+        hoShiftSel.value = cur;
+      }
+
+      const absTypeSel = document.getElementById("absTypeSelect");
+      if (absTypeSel) {
+        const cur = absTypeSel.value || "CT";
+        absTypeSel.innerHTML = ["CT", "SKT", "IZN", "IB", "DL"].map(c => `<option value="${c}">${c} — ${getShiftLabel(c)}</option>`).join("");
+        absTypeSel.value = cur;
+      }
+
+      const cellCodeSel = document.getElementById("cellCodeSelect");
+      if (cellCodeSel) {
+        const cur = cellCodeSel.value || "P";
+        const allCodes = ["P", "S", "M", "L", "#", "CT", "SKT", "IZN", "IB", "DL", "B"];
+        cellCodeSel.innerHTML = allCodes.map(c => `<option value="${c}">${c} (${getShiftLabel(c)})</option>`).join("");
+        cellCodeSel.value = cur;
+      }
+
+      const cellPosSel = document.getElementById("cellPosSelect");
+      if (cellPosSel) {
+        const cur = cellPosSel.value || "";
+        cellPosSel.innerHTML = `<option value="">Otomatis</option>` +
+          getAllPosCodes().map(p => `<option value="${p}">${p} — ${getPosDesc(p)}</option>`).join("");
+        cellPosSel.value = cur;
+      }
     }
 
     function switchTab(tabName) {
@@ -1409,29 +1454,29 @@
 
       summaryEl.innerHTML = `
         <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200">
-          <div class="text-[11px] font-semibold text-sky-800">Shift Pagi (P)</div>
+          <div class="text-[11px] font-semibold text-sky-800">Shift ${getShiftLabel("P")} (P)</div>
           <div class="text-lg font-extrabold text-sky-950">${buckets.P.length} <span class="text-[11px] font-medium">petugas</span></div>
         </div>
         <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-          <div class="text-[11px] font-semibold text-amber-800">Shift Siang (S)</div>
+          <div class="text-[11px] font-semibold text-amber-800">Shift ${getShiftLabel("S")} (S)</div>
           <div class="text-lg font-extrabold text-amber-950">${buckets.S.length} <span class="text-[11px] font-medium">petugas</span></div>
         </div>
         <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200">
-          <div class="text-[11px] font-semibold text-indigo-800">Shift Malam (M)</div>
+          <div class="text-[11px] font-semibold text-indigo-800">Shift ${getShiftLabel("M")} (M)</div>
           <div class="text-lg font-extrabold text-indigo-950">${buckets.M.length} <span class="text-[11px] font-medium">petugas</span></div>
         </div>
         <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-          <div class="text-[11px] font-semibold text-[#7f1d1d]">Libur (L) &amp; Absen</div>
+          <div class="text-[11px] font-semibold text-[#7f1d1d]">${getShiftLabel("L")} (L) &amp; Absen</div>
           <div class="text-lg font-extrabold text-[#7f1d1d]">${buckets.L.length} L <span class="text-xs font-semibold">/ ${buckets.ABS.length} Abs</span></div>
         </div>
       `;
 
       const sections = [
-        { key: "P", title: "Shift Pagi (P)", badgeCls: "bg-sky-100 text-sky-900 border-sky-200", list: buckets.P },
-        { key: "S", title: "Shift Siang (S)", badgeCls: "bg-amber-100 text-amber-900 border-amber-200", list: buckets.S },
-        { key: "M", title: "Shift Malam (M)", badgeCls: "bg-indigo-100 text-indigo-900 border-indigo-200", list: buckets.M },
+        { key: "P", title: `Shift ${getShiftLabel("P")} (P)`, badgeCls: "bg-sky-100 text-sky-900 border-sky-200", list: buckets.P },
+        { key: "S", title: `Shift ${getShiftLabel("S")} (S)`, badgeCls: "bg-amber-100 text-amber-900 border-amber-200", list: buckets.S },
+        { key: "M", title: `Shift ${getShiftLabel("M")} (M)`, badgeCls: "bg-indigo-100 text-indigo-900 border-indigo-200", list: buckets.M },
         { key: "ABS", title: "Cuti / Sakit / Izin / DL / Bintang", badgeCls: "bg-rose-100 text-[#7f1d1d] border-rose-200", list: buckets.ABS },
-        { key: "L", title: "Libur (L)", badgeCls: "bg-emerald-100 text-emerald-900 border-emerald-200", list: buckets.L }
+        { key: "L", title: `${getShiftLabel("L")} (L)`, badgeCls: "bg-emerald-100 text-emerald-900 border-emerald-200", list: buckets.L }
       ];
 
       containerEl.innerHTML = sections.map(sec => {
@@ -1440,7 +1485,9 @@
           return it.staff.name.toLowerCase().includes(query)
             || it.staff.shortName.toLowerCase().includes(query)
             || it.pos.toLowerCase().includes(query)
-            || it.code.toLowerCase().includes(query);
+            || getPosDesc(it.pos).toLowerCase().includes(query)
+            || it.code.toLowerCase().includes(query)
+            || getShiftLabel(it.code).toLowerCase().includes(query);
         });
 
         return `
@@ -1453,7 +1500,7 @@
               ${filteredList.length === 0
                 ? `<span class="text-[11px] text-slate-400">Tidak ada petugas pada kategori ini.</span>`
                 : filteredList.map(it => `
-                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#e2e8d8] bg-[#fafbf8]">
+                  <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#e2e8d8] bg-[#fafbf8]" title="${(sec.key === "P" || sec.key === "S" || sec.key === "M") ? `Pos: ${getPosDesc(it.pos)}` : `Status: ${getShiftLabel(it.code)}`}">
                     <span class="font-bold text-[#2f3a22]">${it.staff.shortName}</span>
                     ${(sec.key === "P" || sec.key === "S" || sec.key === "M")
                       ? `<span class="px-1.5 py-0.5 rounded bg-[#4d5d3b] text-white text-[10px] font-bold">${it.pos}</span>`
@@ -1535,12 +1582,12 @@
       const warnEl = document.getElementById("warningSummary");
       if (warnEl) {
         warnEl.textContent = warningDays > 0
-          ? `⚠️ ${warningDays} hari di bawah kuota minimal (P/S/M)`
+          ? `⚠️ ${warningDays} hari di bawah kuota minimal (${getShiftLabel("P")}/${getShiftLabel("S")}/${getShiftLabel("M")})`
           : `✅ Semua hari memenuhi kuota minimal (Jatah Libur dasar bulan ini: ${targetLeaveInfo.total} hari)`;
       }
 
       if (state.viewMode === "perpos") {
-        const allPos = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "NT", "NT2", "NT3", "NT4", "LP1", "LP2", "LP3", "CAD"];
+        const allPos = getAllPosCodes();
         let html = `<table class="min-w-full text-[11px] border-collapse"><thead><tr class="bg-slate-100 border-b">
           <th class="sticky-col-1 px-2 py-2 text-left font-bold border-r">Pos Bagian</th>
           ${monthDays.map(d => `<th class="px-1.5 py-1.5 text-center border-r min-w-[68px] ${d.isSundayOrHoliday ? "bg-rose-100 text-rose-800" : d.isSaturday ? "bg-amber-50" : ""}">
@@ -1549,7 +1596,10 @@
         </tr></thead><tbody>`;
 
         allPos.forEach(pos => {
-          html += `<tr class="border-b hover:bg-slate-50"><td class="sticky-col-1 px-2 py-1.5 font-bold border-r bg-white">${pos}</td>`;
+          html += `<tr class="border-b hover:bg-slate-50"><td class="sticky-col-1 px-2 py-1.5 font-bold border-r bg-white" title="${getPosDesc(pos)}">
+            <div>${pos}</div>
+            <div class="text-[9px] font-normal text-slate-500">${getPosDesc(pos)}</div>
+          </td>`;
           monthDays.forEach(d => {
             const names = [];
             staffList.forEach(st => {
@@ -1576,10 +1626,10 @@
               <div class="font-bold">${d.day}</div>
               <div class="text-[9px]">${d.dayName}</div>
             </th>`).join("")}
-            <th class="px-2 py-2 text-center border-r bg-sky-50">P</th>
-            <th class="px-2 py-2 text-center border-r bg-amber-50">S</th>
-            <th class="px-2 py-2 text-center border-r bg-indigo-50">M</th>
-            <th class="px-2 py-2 text-center border-r bg-emerald-50">L</th>
+            <th class="px-2 py-2 text-center border-r bg-sky-50" title="${getShiftLabel("P")}">P</th>
+            <th class="px-2 py-2 text-center border-r bg-amber-50" title="${getShiftLabel("S")}">S</th>
+            <th class="px-2 py-2 text-center border-r bg-indigo-50" title="${getShiftLabel("M")}">M</th>
+            <th class="px-2 py-2 text-center border-r bg-emerald-50" title="${getShiftLabel("L")}">L</th>
             <th class="px-2 py-2 text-center border-r bg-[#eef3e6] text-[#2f3a22]" title="Hak L bulan berjalan = (2 x blok MM) + jumlah tanggal merah + bonus L dari lembur">Hak L</th>
             <th class="px-2 py-2 text-center border-r bg-amber-100 text-amber-950" title="Saldo akumulasi L: (+) Tabungan L, (-) Hutang L, (0) Lunas">Saldo L</th>
             <th class="px-2 py-2 text-center border-r bg-rose-50" title="Ketidakhadiran di luar jatah L (CT, SKT, IZN, IB, DL, DLL)">Abs</th>
@@ -1616,8 +1666,9 @@
 
           const hasDot = Boolean(eff.note) || (eff.overtimeHours || 0) > 0;
           const otTitle = eff.overtimeHours > 0 ? ` | Lembur: +${eff.overtimeHours}j` : "";
+          const posTitle = pos ? ` - Pos ${pos} (${getPosDesc(pos)})` : "";
           html += `<td onclick="openCellModal('${st.id}', '${d.date}')"
-            title="${st.shortName} (${d.date}): ${eff.code}${pos ? ' - Pos ' + pos : ''}${otTitle}${eff.note ? ' | Catatan: ' + eff.note : ''}"
+            title="${st.shortName} (${d.date}): ${eff.code} [${getShiftLabel(eff.code)}]${posTitle}${otTitle}${eff.note ? ' | Catatan: ' + eff.note : ''}"
             class="relative cursor-pointer px-1 py-1.5 text-center border-r font-semibold ${shiftBadgeClass(eff.code)} ${hasDot ? "abs-note-dot" : ""} hover:ring-2 hover:ring-blue-400">
             ${displayVal}
           </td>`;
@@ -1651,9 +1702,10 @@
       if (currentUser.role !== "admin") {
         const st = state.staff.find(x => x.id === staffId);
         const eff = getEffectiveShift(st, ds, getAllDaysOfMonth(state.month));
-        alert(`${st?.name || staffId}\nTanggal: ${ds}\nShift: ${eff.code}${eff.overtimeHours > 0 ? `\nLembur: +${eff.overtimeHours} jam` : ""}${eff.note ? `\nCatatan: ${eff.note}` : ""}\n\n(Ganti role ke Admin untuk mengedit sel jadwal)`);
+        alert(`${st?.name || staffId}\nTanggal: ${ds}\nShift: ${eff.code} (${getShiftLabel(eff.code)})${eff.overtimeHours > 0 ? `\nLembur: +${eff.overtimeHours} jam` : ""}${eff.note ? `\nCatatan: ${eff.note}` : ""}\n\n(Ganti role ke Admin untuk mengedit sel jadwal)`);
         return;
       }
+      syncDynamicSelects();
       editingCell = { staffId, date: ds };
       const st = state.staff.find(x => x.id === staffId);
       const eff = getEffectiveShift(st, ds, getAllDaysOfMonth(state.month));
@@ -1718,7 +1770,6 @@
           state.overrides[date][staffId] = { code: effB.code, note: note || `Tukar dgn ${stB.shortName}`, pos: "", overtimeHours };
           state.overrides[date][partnerId] = { code: effA.code, note: `Tukar dgn ${stA.shortName}`, pos: "", overtimeHours: 0 };
         } else if (swapMode === "GANTI") {
-          const prevA = state.overrides[date][staffId] || {};
           const prevB = state.overrides[date][partnerId] || {};
           state.overrides[date][staffId] = {
             code,
@@ -1872,7 +1923,6 @@
       const overtimeHours = Math.max(0, Math.round((roundedHours - 150) * 10) / 10);
       const totalOvertime = Math.round((overtimeHours + extraOvertimeHours) * 10) / 10;
 
-      // Kaitkan otomatis total jam lembur bulan ini dengan penambahan Hak L / Tabungan L
       const overtimeBonusL = convertOvertimeToLeaveDays(totalOvertime);
       const hakL = Math.round((baseHakL + overtimeBonusL) * 10) / 10;
 
@@ -2111,6 +2161,7 @@
     }
 
     function openStaffModal(staffId) {
+      syncDynamicSelects();
       editingStaffId = staffId;
       const st = staffId ? state.staff.find(x => x.id === staffId) : { name: "", shortName: "", group: "ROTASI", offset: 0, fixedRole: "", absences: [] };
       document.getElementById("staffModalTitle").textContent = staffId ? `Edit Profil Staf: ${st.shortName}` : "Tambah Staf ATLM Baru";
@@ -2137,7 +2188,7 @@
         return;
       }
       box.innerHTML = absList.map((a, idx) => `<div class="flex items-center justify-between bg-rose-50 border border-rose-200 rounded px-2 py-1">
-        <span><b>${a.type}</b>: ${a.start} s/d ${a.end} (${a.note || "-"})</span>
+        <span><b>${a.type}</b> (${getShiftLabel(a.type)}): ${a.start} s/d ${a.end} (${a.note || "-"})</span>
         <button type="button" onclick="removeStaffAbsence(${idx})" class="text-rose-700 font-bold">Hapus</button>
       </div>`).join("");
     }
@@ -2289,7 +2340,7 @@
           </tr></thead>
           <tbody>${list.map(h => `
             <tr class="border-b">
-              <td class="px-2.5 py-2 border-r font-semibold">${h.tanggal} (${h.shift})</td>
+              <td class="px-2.5 py-2 border-r font-semibold">${h.tanggal} (${getShiftLabel(h.shift)})</td>
               <td class="px-2.5 py-2 border-r">${h.lokasi}</td>
               <td class="px-2.5 py-2 border-r">ATLM: ${h.atlm}<br><span class="text-slate-500">Admin: ${h.admin || "-"}</span></td>
               <td class="px-2.5 py-2 border-r">${h.pendingOut || "-"}</td>
@@ -2298,6 +2349,105 @@
             </tr>`).join("")}
           </tbody>
         </table>`;
+    }
+
+    function renderShiftLabelsEditor() {
+      const box = document.getElementById("shiftLabelsEditorContainer");
+      if (!box) return;
+      const codes = Object.keys(DEFAULT_SHIFT_LABELS);
+      box.innerHTML = codes.map(code => `
+        <div class="flex items-center gap-2 bg-[#fafbf8] border border-[#dce3d2] rounded-lg px-2.5 py-1.5">
+          <span class="w-9 font-extrabold text-center px-1.5 py-0.5 rounded bg-[#eef3e6] text-[#2f3a22]">${code}</span>
+          <input id="shiftLabelInput-${encodeURIComponent(code)}" type="text" value="${escapeAttr(getShiftLabel(code))}" class="flex-1 px-2 py-1 rounded border border-[#dce3d2] bg-white text-xs" />
+        </div>
+      `).join("");
+    }
+
+    function escapeAttr(val) {
+      return String(val || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function saveShiftLabelsConfig() {
+      if (!state.shiftLabels || typeof state.shiftLabels !== "object") state.shiftLabels = { ...DEFAULT_SHIFT_LABELS };
+      Object.keys(DEFAULT_SHIFT_LABELS).forEach(code => {
+        const inp = document.getElementById(`shiftLabelInput-${encodeURIComponent(code)}`);
+        if (inp) {
+          const val = inp.value.trim();
+          state.shiftLabels[code] = val || DEFAULT_SHIFT_LABELS[code];
+        }
+      });
+      persistLocal();
+      renderAll();
+      alert("Nama/label shift berhasil disimpan.");
+    }
+
+    function resetShiftLabelsDefault() {
+      state.shiftLabels = { ...DEFAULT_SHIFT_LABELS };
+      persistLocal();
+      renderAll();
+    }
+
+    function renderPosConfigList() {
+      const box = document.getElementById("posConfigListContainer");
+      if (!box) return;
+      const codes = getAllPosCodes();
+      box.innerHTML = codes.map(code => {
+        const desc = getPosDesc(code);
+        const isDefault = Boolean(DEFAULT_POS_CATALOG[code]);
+        return `
+          <div class="flex items-center justify-between gap-2 bg-[#fafbf8] border border-[#dce3d2] rounded-lg px-2.5 py-1.5">
+            <div class="min-w-0 flex-1">
+              <span class="font-extrabold text-[#2f3a22] mr-1.5">${code}</span>
+              <span class="text-slate-700">${desc}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-admin-only="true" type="button" onclick="requireAdmin(() => fillPosEditor('${code}'))" class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-semibold text-[11px]">Edit</button>
+              ${!isDefault ? `<button data-admin-only="true" type="button" onclick="requireAdmin(() => deletePosCode('${code}'))" class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold text-[11px]">Hapus</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function fillPosEditor(code) {
+      document.getElementById("newPosCodeInput").value = code;
+      document.getElementById("newPosDescInput").value = getPosDesc(code);
+    }
+
+    function addOrUpdatePosConfig() {
+      const codeEl = document.getElementById("newPosCodeInput");
+      const descEl = document.getElementById("newPosDescInput");
+      const code = (codeEl.value || "").trim().toUpperCase();
+      const desc = (descEl.value || "").trim();
+      if (!code || !desc) {
+        alert("Isi kode pos dan nama/keterangan pos terlebih dahulu.");
+        return;
+      }
+      if (!state.posCatalog || typeof state.posCatalog !== "object") state.posCatalog = { ...DEFAULT_POS_CATALOG };
+      if (!Array.isArray(state.customPosCodes)) state.customPosCodes = [];
+      state.posCatalog[code] = desc;
+      if (!DEFAULT_POS_CATALOG[code] && !state.customPosCodes.includes(code)) {
+        state.customPosCodes.push(code);
+      }
+      codeEl.value = "";
+      descEl.value = "";
+      persistLocal();
+      renderAll();
+    }
+
+    function deletePosCode(code) {
+      if (DEFAULT_POS_CATALOG[code]) return;
+      state.customPosCodes = (state.customPosCodes || []).filter(x => x !== code);
+      if (state.posCatalog && state.posCatalog[code]) delete state.posCatalog[code];
+      persistLocal();
+      renderAll();
+    }
+
+    function resetPosConfigDefault() {
+      state.posCatalog = { ...DEFAULT_POS_CATALOG };
+      state.customPosCodes = [];
+      persistLocal();
+      renderAll();
     }
 
     function renderAdminSettings() {
@@ -2326,6 +2476,9 @@
             <button data-admin-only="true" onclick="requireAdmin(() => removeHolidayDate('${h}'))" class="font-bold hover:text-rose-700">×</button>
           </span>`).join("");
       }
+
+      renderShiftLabelsEditor();
+      renderPosConfigList();
       applyRolePermissions();
     }
 
@@ -2419,10 +2572,14 @@
         if (eff.overtimeHours > 0) noteParts.push(`Lembur +${eff.overtimeHours}j`);
         if (eff.note) noteParts.push(eff.note);
 
+        const posText = (eff.code === "P" || eff.code === "S" || eff.code === "M")
+          ? (pos !== "-" ? `${pos} (${getPosDesc(pos)})` : "-")
+          : "-";
+
         return `<tr class="border-b ${d.isSundayOrHoliday ? "bg-rose-50/40" : ""}">
           <td class="px-3 py-1.5 border-r font-medium">${d.date} (${d.dayName})</td>
-          <td class="px-3 py-1.5 border-r text-center"><span class="px-2 py-0.5 rounded font-bold ${shiftBadgeClass(eff.code)}">${eff.code}</span></td>
-          <td class="px-3 py-1.5 border-r text-center font-semibold">${(eff.code === "P" || eff.code === "S" || eff.code === "M") ? pos : "-"}</td>
+          <td class="px-3 py-1.5 border-r text-center"><span class="px-2 py-0.5 rounded font-bold ${shiftBadgeClass(eff.code)}">${eff.code} — ${getShiftLabel(eff.code)}</span></td>
+          <td class="px-3 py-1.5 border-r text-center font-semibold">${posText}</td>
           <td class="px-3 py-1.5 text-slate-600">${noteParts.join(" • ") || "-"}</td>
         </tr>`;
       }).join("");
@@ -2513,6 +2670,7 @@
     }
 
     function renderAll() {
+      syncDynamicSelects();
       const inpMonth = document.getElementById("inputMonth");
       if (inpMonth) inpMonth.value = state.month;
       renderHomeTab();
