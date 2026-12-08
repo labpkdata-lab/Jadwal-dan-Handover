@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Jadwal &amp; HandOver ATLM — Lembur &amp; Tabungan Libur</title>
+  <title>Jadwal &amp; HandOver ATLM — Pembagian Pos, Lembur &amp; Tabungan Libur</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -559,16 +559,16 @@
       NT2: "Non-Teknis 2",
       NT3: "Non-Teknis 3",
       NT4: "Non-Teknis 4",
-      LP1: "Lab Pusat 1",
-      LP2: "Lab Pusat 2",
-      LP3: "Lab Pusat 3",
-      LP4: "Pelayanan / Pos Jaga 4",
+      LP1: "Loket Pelayanan 1",
+      LP2: "Loket Pelayanan 2",
+      LP3: "Loket Pelayanan 3",
+      LP4: "Loket Pelayanan 4",
       OC: "Oncall"
     };
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
-    const DEFAULT_POS_WEEKDAY = ["SI", "SP", "V", "H", "K", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "OC"];
-    const DEFAULT_POS_SAT = ["H", "K", "SR1", "U", "SI", "OC"];
-    const DEFAULT_POS_SUN = ["SI", "SI2", "H", "K", "OC"];
+    const DEFAULT_POS_WEEKDAY = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "LP4", "OC"];
+    const DEFAULT_POS_SAT = ["SI", "SI2", "SP", "SP2", "H", "H2", "K", "K2", "SR1", "U", "LP1", "LP2", "OC"];
+    const DEFAULT_POS_SUN = ["SI", "SI2", "H", "K", "LP1", "LP2", "OC"];
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
@@ -1268,7 +1268,7 @@
       const dayNum = Number(ds.slice(8, 10));
 
       if (staff.fixedRole === "SITI_VALIDATOR" && dayNum >= 1 && dayNum <= 10) {
-        if (dow === 0 || dow === 6) {
+        if (dow === 0 || dow === 6 || hol) {
           return { code: "L", note: "" };
         }
         return { code: "P", note: "" };
@@ -1402,7 +1402,15 @@
       return monthDays.filter(d => d.dow >= 1 && d.dow <= 5 && !d.isHoliday);
     }
 
-    function computePositionsForDate(ds, monthDays) {
+    function getPreviousDateStr(ds) {
+      const dt = parseDateUTC(ds);
+      const prev = new Date(dt.getTime() - 86400000);
+      return prev.toISOString().slice(0, 10);
+    }
+
+    function computePositionsForDate(ds, monthDays, memoCache = {}) {
+      if (memoCache[ds]) return memoCache[ds];
+
       const dObj = monthDays.find(x => x.date === ds);
       const workingDays = getWorkingDaysOfMonth(monthDays);
       const wdIndex = workingDays.findIndex(x => x.date === ds);
@@ -1410,7 +1418,16 @@
 
       const isFirst3Wd = wdIndex >= 0 && wdIndex < 3;
       const isLast3Wd = wdIndex >= 0 && wdIndex >= totalWd - 3;
-      const isFirst10Wd = wdIndex >= 0 && wdIndex < 10;
+
+      const dayNum = Number(ds.slice(8, 10));
+      const isDays1To10 = dayNum >= 1 && dayNum <= 10;
+
+      // Ambil pos hari sebelumnya (dalam bulan yang sama) agar tidak mengulang pos yang sama berturut-turut jika memungkinkan
+      const prevDs = getPreviousDateStr(ds);
+      let prevPosMap = {};
+      if (prevDs.startsWith(ds.slice(0, 7))) {
+        prevPosMap = memoCache[prevDs] || computePositionsForDate(prevDs, monthDays, memoCache);
+      }
 
       const mainStaff = state.staff.filter(s => !s.group.startsWith("MIKRO"));
       const result = {};
@@ -1427,6 +1444,7 @@
         const assignedPos = {};
         const usedPos = new Set();
 
+        // 1. Hormati manual override pos terlebih dahulu
         active.forEach(item => {
           if (item.eff.posOverride) {
             assignedPos[item.staff.id] = item.eff.posOverride;
@@ -1434,18 +1452,20 @@
           }
         });
 
-        const dayNum = Number(ds.slice(8, 10));
-        const isDays1To10 = dayNum >= 1 && dayNum <= 10;
         const findByRole = role => active.find(a => !assignedPos[a.staff.id] && a.staff.fixedRole === role);
         const assignPreferredPos = (item, preferredList) => {
           if (!item || assignedPos[item.staff.id]) return;
-          const chosen = preferredList.find(p => !usedPos.has(p));
+          const prevP = prevPosMap[item.staff.id];
+          // Utamakan pos dalam daftar yang berbeda dari hari sebelumnya
+          let chosen = preferredList.find(p => !usedPos.has(p) && p !== prevP);
+          if (!chosen) chosen = preferredList.find(p => !usedPos.has(p));
           if (chosen) {
             assignedPos[item.staff.id] = chosen;
             usedPos.add(chosen);
           }
         };
 
+        // 2. Aturan khusus Staf Tetap & Siti Nurhaeni
         if (isDays1To10 && (shiftCode === "P" || shiftCode === "S")) {
           const sitiActive = findByRole("SITI_VALIDATOR");
           if (sitiActive) {
@@ -1455,9 +1475,11 @@
         }
 
         if (shiftCode === "P" && dObj && dObj.isWeekdayWork) {
+          // Eneng selalu NT pada hari kerja
           const eneng = findByRole("ALWAYS_NT");
           if (eneng) { assignedPos[eneng.staff.id] = "NT"; usedPos.add("NT"); }
 
+          // Linda: 3 hari kerja awal/akhir -> NT2, hari kerja tengah -> SR1
           const linda = findByRole("NT_AWAL_AKHIR");
           if (linda) {
             if (isFirst3Wd || isLast3Wd) {
@@ -1467,15 +1489,17 @@
             }
           }
 
+          // Mellia: 3 hari kerja awal/akhir -> NT3, hari kerja tengah -> K2 / H2 / K / H
           const mellia = findByRole("MELLIA_FLEX");
           if (mellia) {
             if (isFirst3Wd || isLast3Wd) {
-              assignPreferredPos(mellia, ["NT3", "K2", "K1", "H2", "H1"]);
+              assignPreferredPos(mellia, ["NT3", "K2", "H2", "K", "H"]);
             } else {
-              assignPreferredPos(mellia, ["K2", "K1", "H2", "H1"]);
+              assignPreferredPos(mellia, ["K2", "H2", "K", "H"]);
             }
           }
 
+          // Rina: tgl 1-10 -> NT4, >tgl 10 -> V (atau cadangan jika tidak masuk)
           const rina = findByRole("RINA_VALIDATOR");
           const siti = findByRole("SITI_VALIDATOR");
 
@@ -1487,59 +1511,69 @@
               assignedPos[siti.staff.id] = "V";
               usedPos.add("V");
             }
-          } else if (rina) {
-            assignedPos[rina.staff.id] = "V";
-            usedPos.add("V");
-          } else if (siti) {
-            assignedPos[siti.staff.id] = "V";
-            usedPos.add("V");
+          } else {
+            if (rina) {
+              assignedPos[rina.staff.id] = "V";
+              usedPos.add("V");
+            } else if (siti) {
+              assignedPos[siti.staff.id] = "V";
+              usedPos.add("V");
+            }
           }
 
+          // Edison selalu K pada hari kerja
           const edison = findByRole("ALWAYS_KIMIA1");
           if (edison) { assignedPos[edison.staff.id] = "K"; usedPos.add("K"); }
         }
 
-        let posPool = [];
+        // 3. Tentukan daftar pos prioritas terstruktur berdasarkan Shift & Jenis Hari
+        let priorityPool = [];
         const isFullRedDay = Boolean(dObj && dObj.isSundayOrHoliday);
+        const isSat = Boolean(dObj && dObj.isSaturday);
+
         if (shiftCode === "P") {
-          if (isFullRedDay) posPool = [...DEFAULT_POS_SUN];
-          else if (dObj && dObj.isSaturday) posPool = [...DEFAULT_POS_SAT];
-          else posPool = [...DEFAULT_POS_WEEKDAY];
-        } else if (shiftCode === "S") {
-          const isIdealS = active.length >= 5;
           if (isFullRedDay) {
-            posPool = isIdealS ? ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"] : ["SI", "H", "K", "LP1", "LP2", "OC"];
-          } else if (isIdealS) {
-            posPool = ["SI", "SI2", "SP", "SP2", "H", "K", "LP1", "LP2", "LP3", "OC"];
+            priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "H2", "K2", "SR1", "U", "PS", "OC"];
+          } else if (isSat) {
+            priorityPool = ["SI", "SP", "H", "K", "SR1", "U", "LP1", "SI2", "SP2", "H2", "K2", "LP2", "PS", "OC"];
           } else {
-            posPool = ["SI", "SP", "H", "K", "LP1", "LP2", "OC"];
+            priorityPool = ["V", "SI", "SP", "H", "K", "SR1", "U", "PS", "LP1", "SI2", "SP2", "H2", "K2", "SR2", "LP2", "LP3", "LP4", "OC"];
+          }
+        } else if (shiftCode === "S") {
+          if (isFullRedDay) {
+            priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "LP3", "OC"];
+          } else {
+            priorityPool = ["SI", "SP", "H", "K", "LP1", "SI2", "SP2", "LP2", "LP3", "OC"];
           }
         } else if (shiftCode === "M") {
-          const isIdealM = active.length >= 5;
-          if (isFullRedDay) {
-            posPool = isIdealM ? ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"] : ["SI", "H", "K", "LP1", "LP2", "OC"];
-          } else if (isIdealM) {
-            posPool = ["SI", "SI2", "H", "K", "LP1", "LP2", "LP3", "OC"];
-          } else if (active.length <= 3) {
-            posPool = ["SI", "H", "K", "LP1", "LP2", "OC"];
-          } else {
-            posPool = ["SI", "H", "K", "LP1", "LP2", "OC"];
-          }
+          priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "LP3", "OC"];
         } else {
-          posPool = ["SI", "SI2", "SP", "SP2", "H", "K", "LP1", "LP2", "LP3", "OC"];
+          priorityPool = ["SI", "H", "K", "LP1", "SI2", "SP", "SP2", "H2", "K2", "LP2", "LP3", "OC"];
         }
 
-        const availablePool = posPool.filter(p => !usedPos.has(p) && !(isDays1To10 && p === "V"));
+        // Filter pos yang sudah terpakai & pastikan V tidak diisi oleh orang lain saat tgl 1-10
+        const availablePool = priorityPool.filter(p => !usedPos.has(p) && !(isDays1To10 && p === "V"));
         const unassigned = active.filter(a => !assignedPos[a.staff.id]);
-        const daySeed = Number(ds.slice(8, 10)) + (shiftCode === "S" ? 3 : shiftCode === "M" ? 7 : 0);
 
-        unassigned.forEach((item, idx) => {
-          if (idx < availablePool.length) {
-            const rotatedIdx = (idx + daySeed) % availablePool.length;
-            let chosen = availablePool[rotatedIdx];
-            if (usedPos.has(chosen)) {
-              chosen = availablePool.find(p => !usedPos.has(p)) || "OC";
-            }
+        // Ambil sebanyak jumlah petugas yang belum dapat pos agar pos utama (SI, SP, H, K, dll) selalu terisi penuh dulu
+        const neededSlots = availablePool.slice(0, unassigned.length);
+
+        // Urutkan petugas berdasarkan rotasi harian agar pembagian adil, lalu hindari mengulang pos kemarin
+        const daySeed = Number(ds.slice(8, 10)) + (shiftCode === "S" ? 5 : shiftCode === "M" ? 11 : 0);
+        const orderedStaff = unassigned.map((item, idx) => ({
+          item,
+          orderKey: (idx + daySeed) % Math.max(1, unassigned.length)
+        })).sort((a, b) => a.orderKey - b.orderKey).map(x => x.item);
+
+        orderedStaff.forEach(item => {
+          const prevP = prevPosMap[item.staff.id];
+          // Pilih slot pertama yang belum terpakai dan BEDA dari pos kemarin
+          let chosenIdx = neededSlots.findIndex(p => !usedPos.has(p) && p !== prevP);
+          if (chosenIdx === -1) {
+            chosenIdx = neededSlots.findIndex(p => !usedPos.has(p));
+          }
+          if (chosenIdx !== -1) {
+            const chosen = neededSlots[chosenIdx];
             assignedPos[item.staff.id] = chosen;
             usedPos.add(chosen);
           } else {
@@ -1552,6 +1586,7 @@
         });
       });
 
+      memoCache[ds] = result;
       return result;
     }
 
@@ -1917,7 +1952,7 @@
 
       const ym = homeSelectedDate.slice(0, 7);
       const monthDays = getAllDaysOfMonth(ym);
-      const posMap = computePositionsForDate(homeSelectedDate, monthDays);
+      const posCache = {}; const posMap = computePositionsForDate(homeSelectedDate, monthDays, posCache);
       const query = (document.getElementById("homeRosterSearch")?.value || "").trim().toLowerCase();
 
       if (headingEl) {
@@ -2059,7 +2094,7 @@
       const monthDays = getAllDaysOfMonth(state.month);
       const targetLeaveInfo = countSundayAndHolidaysInMonth(state.month);
       const posByDate = {};
-      monthDays.forEach(d => { posByDate[d.date] = computePositionsForDate(d.date, monthDays); });
+      monthDays.forEach(d => { computePositionsForDate(d.date, monthDays, posByDate); });
 
       let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
       if (state.viewMode === "mikro") {
@@ -3064,6 +3099,8 @@
       if (!st) return;
 
       const monthDays = getAllDaysOfMonth(state.month);
+      const monthPosCache = {};
+      monthDays.forEach(d => computePositionsForDate(d.date, monthDays, monthPosCache));
       const mMetrics = getMonthlyStaffMetrics(st, state.month, monthDays);
       const cumBal = getCumulativeLeaveBalance(st, state.month, false);
       const rate = getOvertimeRate();
@@ -3072,7 +3109,7 @@
 
       const rows = monthDays.map(d => {
         const eff = getEffectiveShift(st, d.date, monthDays);
-        const posMap = computePositionsForDate(d.date, monthDays);
+        const posMap = monthPosCache[d.date] || computePositionsForDate(d.date, monthDays, monthPosCache);
         const pos = posMap[st.id] || eff.posOverride || "-";
         if (eff.code === "P") cP++;
         else if (eff.code === "S") cS++;
