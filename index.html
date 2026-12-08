@@ -568,7 +568,7 @@
     const DEFAULT_ADMIN_EMAILS = ["admin@lab.local"];
     const DEFAULT_POS_WEEKDAY = ["SI", "SI2", "SP", "SP2", "V", "H", "H2", "K", "K2", "SR1", "SR2", "U", "PS", "LP1", "LP2", "LP3", "LP4", "OC"];
     const DEFAULT_POS_SAT = ["SI", "SI2", "SP", "SP2", "H", "H2", "K", "K2", "SR1", "U", "LP1", "LP2", "OC"];
-    const DEFAULT_POS_SUN = ["SI", "SI2", "H", "K", "LP1", "LP2", "OC"];
+    const DEFAULT_POS_SUN = ["SI", "SI2", "LP1", "LP2", "LP3", "LP4", "OC"];
 
     let currentUser = { role: "admin", email: "admin@lab.local" };
     let googleAccessToken = "";
@@ -1533,7 +1533,7 @@
 
         if (shiftCode === "P") {
           if (isFullRedDay) {
-            priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "H2", "K2", "SR1", "U", "PS", "OC"];
+            priorityPool = ["SI", "LP1", "SI2", "LP2", "LP3", "LP4", "OC"];
           } else if (isSat) {
             priorityPool = ["SI", "SP", "H", "K", "SR1", "U", "LP1", "SI2", "SP2", "H2", "K2", "LP2", "PS", "OC"];
           } else {
@@ -1541,14 +1541,14 @@
           }
         } else if (shiftCode === "S") {
           if (isFullRedDay) {
-            priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "LP3", "OC"];
+            priorityPool = ["SI", "LP1", "SI2", "LP2", "LP3", "LP4", "OC"];
           } else {
-            priorityPool = ["SI", "SP", "H", "K", "LP1", "SI2", "SP2", "LP2", "LP3", "OC"];
+            priorityPool = ["SI", "SP", "LP1", "SI2", "SP2", "LP2", "LP3", "LP4", "OC"];
           }
         } else if (shiftCode === "M") {
-          priorityPool = ["SI", "H", "K", "LP1", "SI2", "LP2", "LP3", "OC"];
+          priorityPool = ["SI", "LP1", "SI2", "LP2", "LP3", "LP4", "OC"];
         } else {
-          priorityPool = ["SI", "H", "K", "LP1", "SI2", "SP", "SP2", "H2", "K2", "LP2", "LP3", "OC"];
+          priorityPool = ["SI", "LP1", "SI2", "SP", "SP2", "LP2", "LP3", "LP4", "OC"];
         }
 
         // Filter pos yang sudah terpakai & pastikan V tidak diisi oleh orang lain saat tgl 1-10
