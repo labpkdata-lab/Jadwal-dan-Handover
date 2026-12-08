@@ -454,4 +454,844 @@
     // Format menit ke "X jam Y menit"
     function formatMinutesToText(totalMinutes) {
       const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
-      const h = Math.floor(mins /
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h} jam ${m} menit`;
+    }
+
+    // Format ringkas untuk badge sel tabel jadwal: "+1j30m"
+    function formatMinutesShort(totalMinutes) {
+      const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return m > 0 ? `+${h}j${m}m` : `+${h}j`;
+    }
+
+    function createDefaultState() {
+      const now = new Date();
+      return {
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+        selectedDay: now.getDate(),
+        holidays: mergeHolidays(DEFAULT_HOLIDAYS, []),
+        spvs: [...DEFAULT_SPVS],
+        roleMode: "STAFF",
+        activeSpv: DEFAULT_SPVS[0],
+        staff: [
+          { id: "s1", name: "Andi Pratama", group: "TETAP", pos: "Hematologi", fixedShift: "P", rotationOffset: 0, lAdj: 0 },
+          { id: "s2", name: "Budi Santoso", group: "NONSHIFT", pos: "Kimia Klinik", fixedShift: "NS", rotationOffset: 0, lAdj: 0 },
+          { id: "s3", name: "Citra Dewi", group: "ROTASI", pos: "Imunologi", fixedShift: "", rotationOffset: 0, lAdj: 0 },
+          { id: "s4", name: "Dedi Kurniawan", group: "ROTASI", pos: "Mikrobiologi", fixedShift: "", rotationOffset: 2, lAdj: 0 },
+          { id: "s5", name: "Eka Putri", group: "ROTASI", pos: "Flebotomi", fixedShift: "", rotationOffset: 4, lAdj: 0 },
+          { id: "s6", name: "Fajar Nugroho", group: "ROTASI", pos: "URT / Koagulasi", fixedShift: "", rotationOffset: 6, lAdj: 0 },
+          { id: "s7", name: "Gita Rahma", group: "MIKRO_TETAP", pos: "Mikroskopi", fixedShift: "P", rotationOffset: 0, lAdj: 0 },
+          { id: "s8", name: "Hendra Wijaya", group: "MIKRO_ROTASI", pos: "Mikroskopi", fixedShift: "", rotationOffset: 1, lAdj: 0 }
+        ],
+        overrides: {},
+        // Struktur overtimeLogs: { "YYYY-MM-staffId-DD": { minutes: 90, note: "...", status: "Pending"|"Approved"|"Rejected", approvedBy: "..." } }
+        overtimeLogs: {},
+        notes: [],
+        handovers: []
+      };
+    }
+
+    let state = loadState();
+    let editTarget = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+        return {
+          ...def,
+          ...parsed,
+          holidays: mergeHolidays(DEFAULT_HOLIDAYS, parsed.holidays),
+          spvs: Array.isArray(parsed.spvs) && parsed.spvs.length ? parsed.spvs : [...DEFAULT_SPVS],
+          overtimeLogs: parsed.overtimeLogs || {}
+        };
+      } catch {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // Role & SPV Controls
+    function syncRoleUI() {
+      const roleSel = document.getElementById("roleModeSelect");
+      const spvSel = document.getElementById("activeSpvHeaderSelect");
+      roleSel.value = state.roleMode || "STAFF";
+
+      spvSel.innerHTML = state.spvs.map(spv => `<option value="${spv}">${spv}</option>`).join("");
+      if (state.spvs.includes(state.activeSpv)) {
+        spvSel.value = state.activeSpv;
+      } else if (state.spvs.length > 0) {
+        state.activeSpv = state.spvs[0];
+        spvSel.value = state.activeSpv;
+      }
+
+      if (state.roleMode === "SPV") {
+        spvSel.classList.remove("hidden");
+      } else {
+        spvSel.classList.add("hidden");
+      }
+    }
+
+    function handleRoleModeChange() {
+      state.roleMode = document.getElementById("roleModeSelect").value;
+      saveState();
+      syncRoleUI();
+      renderAll();
+    }
+
+    function handleActiveSpvChange() {
+      state.activeSpv = document.getElementById("activeSpvHeaderSelect").value;
+      saveState();
+    }
+
+    function addRegisteredSpv() {
+      const input = document.getElementById("newSpvNameInput");
+      const name = input.value.trim();
+      if (!name) return alert("Masukkan nama SPV terlebih dahulu.");
+      if (state.spvs.some(s => s.toLowerCase() === name.toLowerCase())) {
+        return alert("Nama SPV sudah terdaftar.");
+      }
+      state.spvs.push(name);
+      input.value = "";
+      saveState();
+      syncRoleUI();
+      renderSettingsTab();
+    }
+
+    function removeRegisteredSpv(idx) {
+      if (state.spvs.length <= 1) return alert("Minimal harus ada 1 SPV terdaftar.");
+      state.spvs.splice(idx, 1);
+      saveState();
+      syncRoleUI();
+      renderSettingsTab();
+    }
+
+    function getBaseShiftForDay(staff, year, month, day) {
+      const dateKey = formatDateKey(year, month, day);
+      const sundayOrHoliday = isSunday(year, month, day) || isHolidayDate(dateKey, state.holidays);
+
+      if (staff.group === "TETAP" || staff.group === "MIKRO_TETAP") {
+        return staff.fixedShift || "P";
+      }
+      if (staff.group === "NONSHIFT") {
+        return sundayOrHoliday ? "L" : "NS";
+      }
+      const dayIndex = (year * 372 + month * 31 + day) + Number(staff.rotationOffset || 0);
+      const idx = ((dayIndex % 8) + 8) % 8;
+      return CYCLE_8[idx];
+    }
+
+    function getEffectiveShift(staff, year, month, day) {
+      const ovKey = `${year}-${pad2(month)}-${staff.id}-${pad2(day)}`;
+      if (state.overrides && state.overrides[ovKey]) {
+        return state.overrides[ovKey];
+      }
+      return getBaseShiftForDay(staff, year, month, day);
+    }
+
+    function getOvertimeLog(staffId, year, month, day) {
+      const key = `${year}-${pad2(month)}-${staffId}-${pad2(day)}`;
+      return state.overtimeLogs?.[key] || null;
+    }
+
+    function getShiftHoursByGroup(staff, code, year, month, day) {
+      const map = GROUP_SHIFT_HOURS[staff.group] || SHIFT_HOURS;
+      if (code === "NS") {
+        const dk = formatDateKey(year, month, day);
+        const offDay = isSunday(year, month, day) || isHolidayDate(dk, state.holidays);
+        return offDay ? 0 : (map.NS ?? 7);
+      }
+      return map[code] ?? 0;
+    }
+
+    function getStandardHoursByGroup(staff, daysInMonth, hakL, holidaysCount) {
+      const workDays = Math.max(0, daysInMonth - holidaysCount);
+      if (staff.group === "NONSHIFT" || staff.group === "TETAP" || staff.group === "MIKRO_TETAP") {
+        return workDays * 7;
+      }
+      return Math.max(0, (daysInMonth - hakL) * 7);
+    }
+
+    // Perhitungan terpisah: Jam Reguler Shift vs Lembur Per Shift (Pending & Approved) -> Akumulasi Total
+    function computeStaffStats(staff, year, month) {
+      const daysInMonth = getDaysInMonth(year, month);
+      const counts = { P: 0, S: 0, M: 0, NS: 0, L: 0, ABS: 0 };
+      let regularMinutes = 0;
+      let approvedOtMinutes = 0;
+      let pendingOtMinutes = 0;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const code = getEffectiveShift(staff, year, month, d);
+        if (code === "P" || code === "S" || code === "M" || code === "NS" || code === "L") {
+          counts[code]++;
+        } else if (ABS_CODES.has(code)) {
+          counts.ABS++;
+        }
+        const shiftHrs = getShiftHoursByGroup(staff, code, year, month, d);
+        regularMinutes += shiftHrs * 60;
+
+        const otLog = getOvertimeLog(staff.id, year, month, d);
+        if (otLog && otLog.minutes > 0) {
+          if (otLog.status === "Approved") approvedOtMinutes += otLog.minutes;
+          else if (otLog.status === "Pending") pendingOtMinutes += otLog.minutes;
+        }
+      }
+
+      const holidaysCount = countSundayAndHolidaysInMonth(year, month, state.holidays);
+      const hakL = Math.max(0, holidaysCount + Number(staff.lAdj || 0));
+      const saldoL = counts.L - hakL;
+      const standardHours = getStandardHoursByGroup(staff, daysInMonth, hakL, holidaysCount);
+      const totalWorkMinutes = regularMinutes + approvedOtMinutes;
+
+      return {
+        counts,
+        hakL,
+        saldoL,
+        standardHours,
+        regularMinutes,
+        approvedOtMinutes,
+        pendingOtMinutes,
+        totalWorkMinutes
+      };
+    }
+
+    function autoAllocateL() {
+      const daysInMonth = getDaysInMonth(state.year, state.month);
+      state.staff.forEach((s) => {
+        if (s.group === "TETAP" || s.group === "MIKRO_TETAP" || s.group === "NONSHIFT") return;
+        const stats = computeStaffStats(s, state.year, state.month);
+        let neededL = stats.hakL - stats.counts.L;
+        if (neededL > 0) {
+          for (let d = daysInMonth; d >= 1 && neededL > 0; d--) {
+            const ovKey = `${state.year}-${pad2(state.month)}-${s.id}-${pad2(d)}`;
+            const cur = getEffectiveShift(s, state.year, state.month, d);
+            if (!state.overrides[ovKey] && cur !== "L" && !ABS_CODES.has(cur)) {
+              state.overrides[ovKey] = "L";
+              neededL--;
+            }
+          }
+        }
+      });
+      saveState();
+      renderAll();
+    }
+
+    function clearMonthOverrides() {
+      const prefix = `${state.year}-${pad2(state.month)}-`;
+      Object.keys(state.overrides).forEach((k) => {
+        if (k.startsWith(prefix)) delete state.overrides[k];
+      });
+      saveState();
+      renderAll();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
+      document.getElementById(`tab-${tabName}`)?.classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle("bg-lime-700", active);
+        btn.classList.toggle("text-white", active);
+      });
+    }
+
+    function initPeriodSelectors() {
+      const mSel = document.getElementById("monthSelect");
+      const ySel = document.getElementById("yearSelect");
+      const monthNames = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+      mSel.innerHTML = monthNames.map((name, i) => `<option value="${i + 1}">${name}</option>`).join("");
+      ySel.innerHTML = [2025, 2026, 2027].map((y) => `<option value="${y}">${y}</option>`).join("");
+      mSel.value = String(state.month);
+      ySel.value = String(state.year);
+
+      mSel.onchange = () => { state.month = Number(mSel.value); saveState(); renderAll(); };
+      ySel.onchange = () => { state.year = Number(ySel.value); saveState(); renderAll(); };
+    }
+
+    function renderHomeTab() {
+      const days = getDaysInMonth(state.year, state.month);
+      const firstDow = new Date(state.year, state.month - 1, 1).getDay();
+      document.getElementById("activeMonthLabel").textContent = `${pad2(state.month)}/${state.year}`;
+
+      const cal = document.getElementById("calendarGrid");
+      cal.innerHTML = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+        .map((d) => `<div class="text-center font-bold py-1 text-slate-600">${d}</div>`)
+        .join("");
+
+      for (let i = 0; i < firstDow; i++) cal.innerHTML += `<div></div>`;
+      for (let d = 1; d <= days; d++) {
+        const dk = formatDateKey(state.year, state.month, d);
+        const off = isSunday(state.year, state.month, d) || isHolidayDate(dk, state.holidays);
+        const isSel = d === state.selectedDay;
+        cal.innerHTML += `
+          <button onclick="selectDay(${d})" class="p-2 rounded border text-left ${isSel ? "ring-2 ring-emerald-600 bg-emerald-50" : off ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-white hover:bg-slate-50"}">
+            <div class="font-bold">${d}</div>
+            <div class="text-[10px]">${off ? "Libur/Sun" : "Aktif"}</div>
+          </button>`;
+      }
+
+      const selKey = formatDateKey(state.year, state.month, state.selectedDay);
+      document.getElementById("selectedDateLabel").textContent = selKey;
+      const tally = { P: [], S: [], M: [], NS: [], L: [], ABS: [] };
+      state.staff.forEach((s) => {
+        const sh = getEffectiveShift(s, state.year, state.month, state.selectedDay);
+        const ot = getOvertimeLog(s.id, state.year, state.month, state.selectedDay);
+        const otTag = ot && ot.minutes > 0 ? ` [${formatMinutesShort(ot.minutes)} ${ot.status}]` : "";
+        if (tally[sh]) tally[sh].push(`${s.name}${otTag}`);
+        else tally.ABS.push(`${s.name} (${sh})${otTag}`);
+      });
+
+      document.getElementById("dailySummaryBox").innerHTML = Object.entries(tally).map(([k, list]) => `
+        <div class="border rounded p-2 bg-slate-50">
+          <div class="font-bold">${k} (${list.length})</div>
+          <div class="text-slate-600 mt-0.5">${list.join(", ") || "-"}</div>
+        </div>`).join("");
+
+      const notesUl = document.getElementById("notesList");
+      notesUl.innerHTML = state.notes.length
+        ? state.notes.map((n, idx) => `
+          <li class="py-1.5 flex items-center justify-between gap-2">
+            <span><strong>${n.date || "-"}:</strong> ${n.text}</span>
+            <button onclick="deleteNote(${idx})" class="text-rose-600 text-xs">Hapus</button>
+          </li>`).join("")
+        : `<li class="py-2 text-slate-400">Belum ada catatan pesanan.</li>`;
+    }
+
+    function selectDay(d) {
+      state.selectedDay = d;
+      saveState();
+      renderHomeTab();
+    }
+
+    function deleteNote(idx) {
+      state.notes.splice(idx, 1);
+      saveState();
+      renderHomeTab();
+    }
+
+    function getFilteredStaff() {
+      const grp = document.getElementById("filterGroup")?.value || "ALL";
+      const q = (document.getElementById("searchStaffInput")?.value || "").trim().toLowerCase();
+      return state.staff.filter((s) => {
+        const matchGroup =
+          grp === "ALL" ||
+          s.group === grp ||
+          (grp === "MIKRO" && (s.group === "MIKRO_TETAP" || s.group === "MIKRO_ROTASI"));
+        const matchQuery = !q || s.name.toLowerCase().includes(q) || (s.pos || "").toLowerCase().includes(q);
+        return matchGroup && matchQuery;
+      });
+    }
+
+    function renderScheduleTab() {
+      const days = getDaysInMonth(state.year, state.month);
+      const list = getFilteredStaff();
+      const thead = document.querySelector("#scheduleTable thead");
+      const tbody = document.querySelector("#scheduleTable tbody");
+
+      let headHtml = `<tr class="bg-slate-200"><th class="border p-1.5 text-left">Nama</th><th class="border p-1.5 text-left">Pos</th>`;
+      for (let d = 1; d <= days; d++) {
+        const dk = formatDateKey(state.year, state.month, d);
+        const off = isSunday(state.year, state.month, d) || isHolidayDate(dk, state.holidays);
+        headHtml += `<th class="border p-1 ${off ? "bg-rose-200 text-rose-900" : ""}">${d}</th>`;
+      }
+      headHtml += `<th class="border p-1.5">Saldo L</th><th class="border p-1.5">Reguler</th><th class="border p-1.5">Lembur (Appr)</th><th class="border p-1.5">Total Jam</th></tr>`;
+      thead.innerHTML = headHtml;
+
+      tbody.innerHTML = list.map((s) => {
+        const st = computeStaffStats(s, state.year, state.month);
+        let row = `<tr>
+          <td class="border p-1.5 font-semibold whitespace-nowrap">${s.name}</td>
+          <td class="border p-1.5 whitespace-nowrap">${s.pos || "-"}</td>`;
+        for (let d = 1; d <= days; d++) {
+          const sh = getEffectiveShift(s, state.year, state.month, d);
+          const cls = ABS_CODES.has(sh) ? "shift-ABS" : `shift-${sh}`;
+          const otLog = getOvertimeLog(s.id, state.year, state.month, d);
+          let otBadge = "";
+          if (otLog && otLog.minutes > 0) {
+            const badgeColor =
+              otLog.status === "Approved"
+                ? "bg-emerald-600 text-white"
+                : otLog.status === "Rejected"
+                ? "bg-rose-600 text-white line-through"
+                : "bg-amber-400 text-slate-950";
+            otBadge = `<div class="text-[9px] leading-tight px-0.5 rounded mt-0.5 ${badgeColor}">${formatMinutesShort(otLog.minutes)}</div>`;
+          }
+          row += `<td onclick="openEditModal('${s.id}', ${d})" class="border p-1 text-center cursor-pointer ${cls}" title="Klik untuk ubah shift / input lembur">
+            <div>${sh}</div>${otBadge}
+          </td>`;
+        }
+        row += `
+          <td class="border p-1.5 text-center font-bold ${st.saldoL < 0 ? "text-rose-600" : "text-emerald-700"}">${st.saldoL > 0 ? `+${st.saldoL}` : st.saldoL}</td>
+          <td class="border p-1.5 text-center whitespace-nowrap">${formatMinutesToText(st.regularMinutes)}</td>
+          <td class="border p-1.5 text-center whitespace-nowrap font-semibold ${st.approvedOtMinutes > 0 ? "text-emerald-700" : "text-slate-400"}">${formatMinutesToText(st.approvedOtMinutes)}</td>
+          <td class="border p-1.5 text-center whitespace-nowrap font-bold text-[#344126]">${formatMinutesToText(st.totalWorkMinutes)}</td>
+        </tr>`;
+        return row;
+      }).join("");
+    }
+
+    // Approval / Reject Lembur oleh SPV Terdaftar
+    function approveOrRejectOvertime(logKey, newStatus) {
+      if (state.roleMode !== "SPV") {
+        alert('Ubah "Mode" di pojok kanan atas menjadi "Admin / SPV (Approval)" terlebih dahulu.');
+        return;
+      }
+      if (!state.activeSpv || !state.spvs.includes(state.activeSpv)) {
+        alert("Pilih nama SPV yang terdaftar terlebih dahulu.");
+        return;
+      }
+      if (state.overtimeLogs[logKey]) {
+        state.overtimeLogs[logKey].status = newStatus;
+        state.overtimeLogs[logKey].approvedBy = state.activeSpv;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function deleteOvertimeLog(logKey) {
+      if (!confirm("Hapus pengajuan lembur pada shift ini?")) return;
+      delete state.overtimeLogs[logKey];
+      saveState();
+      renderAll();
+    }
+
+    function renderOvertimeTab() {
+      const daysInMonth = getDaysInMonth(state.year, state.month);
+      const filterStatus = document.getElementById("otApprovalFilter")?.value || "ALL";
+      const prefix = `${state.year}-${pad2(state.month)}-`;
+
+      let grandRegularMins = 0;
+      let grandPendingOtMins = 0;
+      let grandApprovedOtMins = 0;
+      let pendingCount = 0;
+
+      // 1. Render Tabel Rekap Akumulasi Bulanan Per Staf
+      const tbody = document.querySelector("#overtimeTable tbody");
+      tbody.innerHTML = getFilteredStaff().map((s) => {
+        const st = computeStaffStats(s, state.year, state.month);
+        grandRegularMins += st.regularMinutes;
+        grandPendingOtMins += st.pendingOtMinutes;
+        grandApprovedOtMins += st.approvedOtMinutes;
+
+        return `<tr>
+          <td class="border p-2 font-semibold whitespace-nowrap">${s.name}</td>
+          <td class="border p-2 text-center">${s.group}</td>
+          <td class="border p-2 text-center">${s.pos || "-"}</td>
+          <td class="border p-2 text-center">${st.counts.P}</td>
+          <td class="border p-2 text-center">${st.counts.S}</td>
+          <td class="border p-2 text-center">${st.counts.M}</td>
+          <td class="border p-2 text-center">${st.counts.NS}</td>
+          <td class="border p-2 text-center">${st.counts.L}</td>
+          <td class="border p-2 text-center">${st.hakL}</td>
+          <td class="border p-2 text-center font-bold ${st.saldoL < 0 ? "text-rose-600" : "text-emerald-700"}">${st.saldoL > 0 ? `+${st.saldoL}` : st.saldoL}</td>
+          <td class="border p-2 text-center">${st.standardHours}j</td>
+          <td class="border p-2 text-center whitespace-nowrap">${formatMinutesToText(st.regularMinutes)}</td>
+          <td class="border p-2 text-center whitespace-nowrap text-amber-700">${formatMinutesToText(st.pendingOtMinutes)}</td>
+          <td class="border p-2 text-center whitespace-nowrap font-semibold text-emerald-700">${formatMinutesToText(st.approvedOtMinutes)}</td>
+          <td class="border p-2 text-center whitespace-nowrap font-bold text-[#344126] bg-emerald-50">${formatMinutesToText(st.totalWorkMinutes)}</td>
+        </tr>`;
+      }).join("");
+
+      // Update Kartu Summary Atas
+      document.getElementById("cardTotalReguler").textContent = formatMinutesToText(grandRegularMins);
+      document.getElementById("cardTotalPendingOt").textContent = formatMinutesToText(grandPendingOtMins);
+      document.getElementById("cardTotalApprovedOt").textContent = formatMinutesToText(grandApprovedOtMins);
+      document.getElementById("cardGrandTotal").textContent = formatMinutesToText(grandRegularMins + grandApprovedOtMins);
+
+      // 2. Render Tabel Log Pengajuan Lembur Per Shift (Bulan Aktif)
+      const reqList = [];
+      Object.entries(state.overtimeLogs || {}).forEach(([key, log]) => {
+        if (!key.startsWith(prefix) || !log || log.minutes <= 0) return;
+        if (log.status === "Pending") pendingCount++;
+
+        // Parse key: YYYY-MM-staffId-DD
+        const parts = key.split("-");
+        const staffId = parts[2];
+        const day = Number(parts[3]);
+        const staff = state.staff.find(x => x.id === staffId);
+        if (!staff) return;
+
+        if (filterStatus !== "ALL" && log.status !== filterStatus) return;
+
+        const shiftCode = getEffectiveShift(staff, state.year, state.month, day);
+        const regMins = getShiftHoursByGroup(staff, shiftCode, state.year, state.month, day) * 60;
+        const recognizedOtMins = log.status === "Approved" ? log.minutes : 0;
+
+        reqList.push({
+          key,
+          day,
+          dateStr: formatDateKey(state.year, state.month, day),
+          staffName: staff.name,
+          shiftCode,
+          regMins,
+          inputOtMins: log.minutes,
+          note: log.note || "-",
+          status: log.status || "Pending",
+          approvedBy: log.approvedBy || "-",
+          recognizedOtMins,
+          totalShiftMins: regMins + recognizedOtMins
+        });
+      });
+
+      reqList.sort((a, b) => a.day - b.day);
+
+      // Update badge pending di tab navigasi
+      const badgeNav = document.getElementById("pendingBadgeNav");
+      if (pendingCount > 0) {
+        badgeNav.textContent = pendingCount;
+        badgeNav.classList.remove("hidden");
+      } else {
+        badgeNav.classList.add("hidden");
+      }
+
+      const reqTbody = document.querySelector("#overtimeRequestsTable tbody");
+      if (reqList.length === 0) {
+        reqTbody.innerHTML = `<tr><td colspan="11" class="border p-3 text-center text-slate-400">Belum ada data pengajuan lembur per shift pada bulan ini. Klik tanggal di tab Jadwal atau tombol "+ Input Lembur Per Shift".</td></tr>`;
+      } else {
+        reqTbody.innerHTML = reqList.map(item => {
+          const statusCls =
+            item.status === "Approved"
+              ? "bg-emerald-100 text-emerald-800"
+              : item.status === "Rejected"
+              ? "bg-rose-100 text-rose-800"
+              : "bg-amber-100 text-amber-800";
+
+          const spvActions =
+            state.roleMode === "SPV"
+              ? `<button onclick="approveOrRejectOvertime('${item.key}', 'Approved')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded font-semibold">Approve</button>
+                 <button onclick="approveOrRejectOvertime('${item.key}', 'Rejected')" class="bg-rose-600 hover:bg-rose-500 text-white px-2 py-0.5 rounded font-semibold">Reject</button>`
+              : `<span class="text-[11px] text-slate-400">Mode SPV</span>`;
+
+          return `<tr>
+            <td class="border p-2 whitespace-nowrap">${item.dateStr}</td>
+            <td class="border p-2 font-semibold whitespace-nowrap">${item.staffName}</td>
+            <td class="border p-2 text-center font-bold">${item.shiftCode}</td>
+            <td class="border p-2 text-center whitespace-nowrap">${formatMinutesToText(item.regMins)}</td>
+            <td class="border p-2 text-center whitespace-nowrap font-semibold">${formatMinutesToText(item.inputOtMins)}</td>
+            <td class="border p-2">${item.note}</td>
+            <td class="border p-2 text-center"><span class="px-2 py-0.5 rounded-full font-semibold ${statusCls}">${item.status}</span></td>
+            <td class="border p-2 text-center whitespace-nowrap">${item.approvedBy}</td>
+            <td class="border p-2 text-center whitespace-nowrap font-semibold ${item.recognizedOtMins > 0 ? "text-emerald-700" : "text-slate-400"}">${formatMinutesToText(item.recognizedOtMins)}</td>
+            <td class="border p-2 text-center whitespace-nowrap font-bold text-[#344126]">${formatMinutesToText(item.totalShiftMins)}</td>
+            <td class="border p-2 text-center whitespace-nowrap no-print">
+              <div class="flex items-center justify-center gap-1">
+                ${spvActions}
+                <button onclick="deleteOvertimeLog('${item.key}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-0.5 rounded">Hapus</button>
+              </div>
+            </td>
+          </tr>`;
+        }).join("");
+      }
+    }
+
+    function renderStaffTab() {
+      const tbody = document.querySelector("#staffTable tbody");
+      tbody.innerHTML = state.staff.map((s) => `
+        <tr>
+          <td class="border p-2 font-semibold">${s.name}</td>
+          <td class="border p-2 text-center">${s.group}</td>
+          <td class="border p-2 text-center">${s.pos || "-"}</td>
+          <td class="border p-2 text-center">
+            <input type="number" min="0" max="7" value="${s.rotationOffset || 0}" onchange="updateStaffField('${s.id}','rotationOffset',Number(this.value))" class="w-16 border rounded px-1 py-0.5 text-center" />
+          </td>
+          <td class="border p-2 text-center">
+            <input type="number" value="${s.lAdj || 0}" onchange="updateStaffField('${s.id}','lAdj',Number(this.value))" class="w-16 border rounded px-1 py-0.5 text-center" />
+          </td>
+          <td class="border p-2 text-center text-emerald-700 font-medium">Aktif</td>
+        </tr>`).join("");
+    }
+
+    function updateStaffField(id, field, val) {
+      const stf = state.staff.find((x) => x.id === id);
+      if (!stf) return;
+      stf[field] = val;
+      saveState();
+      renderAll();
+    }
+
+    function renderHandoverList() {
+      const box = document.getElementById("handoverList");
+      box.innerHTML = state.handovers.length
+        ? state.handovers.map((h) => `
+          <div class="border rounded p-2.5 bg-slate-50">
+            <div class="font-bold">${h.date} | Shift ${h.shift} | ${h.officer}</div>
+            <div>Pending: ${h.pending || "-"} | Kritis: ${h.critical || "-"} | Kendala/WA: ${h.issue || "-"}</div>
+          </div>`).join("")
+        : `<p class="text-slate-400">Belum ada laporan handover.</p>`;
+    }
+
+    function renderSettingsTab() {
+      const container = document.getElementById("registeredSpvList");
+      container.innerHTML = state.spvs.map((spv, idx) => `
+        <span class="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold px-3 py-1.5 rounded-full">
+          ${spv}
+          <button onclick="removeRegisteredSpv(${idx})" class="text-rose-600 hover:text-rose-800 font-bold" title="Hapus SPV">&times;</button>
+        </span>
+      `).join("");
+    }
+
+    // Buka Modal Edit Shift & Lembur dari Sel Tabel Jadwal
+    function openEditModal(staffId, day) {
+      const stf = state.staff.find((x) => x.id === staffId);
+      if (!stf) return;
+      editTarget = { staffId, day, isQuickMode: false };
+      document.getElementById("quickSelectorBox").classList.add("hidden");
+
+      const ovKey = `${state.year}-${pad2(state.month)}-${staffId}-${pad2(day)}`;
+      document.getElementById("modalTitle").textContent = `${stf.name} — Tgl ${day}/${pad2(state.month)}/${state.year}`;
+      document.getElementById("modalShiftSelect").value = state.overrides[ovKey] || "AUTO";
+
+      populateModalOvertimeFields(ovKey);
+
+      const modal = document.getElementById("editModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    // Buka Modal Input Lembur Langsung dari Tab 2
+    function openQuickOtModal() {
+      const defaultStaff = state.staff[0];
+      if (!defaultStaff) return;
+      editTarget = { staffId: defaultStaff.id, day: 1, isQuickMode: true };
+
+      const picker = document.getElementById("modalStaffPicker");
+      picker.innerHTML = state.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+      const dayInput = document.getElementById("modalDayPicker");
+      dayInput.max = getDaysInMonth(state.year, state.month);
+      dayInput.value = state.selectedDay || 1;
+
+      const syncQuick = () => {
+        const sId = picker.value;
+        const dVal = Math.min(getDaysInMonth(state.year, state.month), Math.max(1, Number(dayInput.value) || 1));
+        editTarget.staffId = sId;
+        editTarget.day = dVal;
+        const ovKey = `${state.year}-${pad2(state.month)}-${sId}-${pad2(dVal)}`;
+        document.getElementById("modalShiftSelect").value = state.overrides[ovKey] || "AUTO";
+        populateModalOvertimeFields(ovKey);
+      };
+
+      picker.onchange = syncQuick;
+      dayInput.onchange = syncQuick;
+
+      document.getElementById("quickSelectorBox").classList.remove("hidden");
+      document.getElementById("modalTitle").textContent = `Input Shift & Lembur — Bulan ${pad2(state.month)}/${state.year}`;
+      syncQuick();
+
+      const modal = document.getElementById("editModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function populateModalOvertimeFields(ovKey) {
+      const existingOt = state.overtimeLogs?.[ovKey];
+      const badge = document.getElementById("modalOtStatusBadge");
+      if (existingOt && existingOt.minutes > 0) {
+        document.getElementById("modalOtHours").value = String(Math.floor(existingOt.minutes / 60));
+        document.getElementById("modalOtMinutes").value = String(existingOt.minutes % 60);
+        document.getElementById("modalOtNote").value = existingOt.note || "";
+        badge.textContent = `${existingOt.status} (${existingOt.approvedBy || "-"})`;
+        badge.className =
+          existingOt.status === "Approved"
+            ? "text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800"
+            : existingOt.status === "Rejected"
+            ? "text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-100 text-rose-800"
+            : "text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800";
+      } else {
+        document.getElementById("modalOtHours").value = "0";
+        document.getElementById("modalOtMinutes").value = "0";
+        document.getElementById("modalOtNote").value = "";
+        badge.textContent = "Tanpa Lembur";
+        badge.className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700";
+      }
+    }
+
+    function closeEditModal() {
+      editTarget = null;
+      const modal = document.getElementById("editModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function saveEditModal() {
+      if (!editTarget) return;
+      const val = document.getElementById("modalShiftSelect").value;
+      const ovKey = `${state.year}-${pad2(state.month)}-${editTarget.staffId}-${pad2(editTarget.day)}`;
+      if (val === "AUTO") delete state.overrides[ovKey];
+      else state.overrides[ovKey] = val;
+
+      // Simpan kelebihan jam kerja per shift (Jam & Menit)
+      const otH = Number(document.getElementById("modalOtHours").value) || 0;
+      const otM = Number(document.getElementById("modalOtMinutes").value) || 0;
+      const totalOtMinutes = (otH * 60) + otM;
+      const otNote = document.getElementById("modalOtNote").value.trim();
+
+      if (totalOtMinutes > 0) {
+        const prev = state.overtimeLogs[ovKey];
+        // Jika durasi diubah oleh staf, kembalikan ke Pending agar diverifikasi ulang oleh SPV
+        const keepStatus = prev && prev.minutes === totalOtMinutes ? prev.status : "Pending";
+        const keepApprover = keepStatus === "Pending" ? "-" : (prev?.approvedBy || "-");
+        state.overtimeLogs[ovKey] = {
+          minutes: totalOtMinutes,
+          note: otNote,
+          status: keepStatus,
+          approvedBy: keepApprover
+        };
+      } else {
+        delete state.overtimeLogs[ovKey];
+      }
+
+      saveState();
+      closeEditModal();
+      renderAll();
+    }
+
+    function exportScheduleExcel() {
+      const days = getDaysInMonth(state.year, state.month);
+      const rows = state.staff.map((s) => {
+        const st = computeStaffStats(s, state.year, state.month);
+        const obj = { Nama: s.name, Kelompok: s.group, Pos: s.pos };
+        for (let d = 1; d <= days; d++) {
+          const sh = getEffectiveShift(s, state.year, state.month, d);
+          const ot = getOvertimeLog(s.id, state.year, state.month, d);
+          obj[`Tgl_${d}`] = ot && ot.minutes > 0 && ot.status === "Approved"
+            ? `${sh} (+${formatMinutesShort(ot.minutes)})`
+            : sh;
+        }
+        obj.Saldo_L = st.saldoL;
+        obj.Jam_Reguler = formatMinutesToText(st.regularMinutes);
+        obj.Lembur_Approved = formatMinutesToText(st.approvedOtMinutes);
+        obj.Total_Jam_Kerja = formatMinutesToText(st.totalWorkMinutes);
+        return obj;
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `Jadwal_${state.month}_${state.year}`);
+      XLSX.writeFile(wb, `Jadwal_ATLM_${state.year}_${pad2(state.month)}.xlsx`);
+    }
+
+    function exportOvertimeExcel() {
+      const rows = state.staff.map((s) => {
+        const st = computeStaffStats(s, state.year, state.month);
+        return {
+          Nama: s.name,
+          Kelompok: s.group,
+          Pos: s.pos,
+          P: st.counts.P,
+          S: st.counts.S,
+          M: st.counts.M,
+          NS: st.counts.NS,
+          L: st.counts.L,
+          Hak_L: st.hakL,
+          Saldo_L: st.saldoL,
+          Standar_Jam: `${st.standardHours} jam 0 menit`,
+          Jam_Reguler: formatMinutesToText(st.regularMinutes),
+          Lembur_Pending: formatMinutesToText(st.pendingOtMinutes),
+          Lembur_Approved: formatMinutesToText(st.approvedOtMinutes),
+          Total_Jam_Kerja: formatMinutesToText(st.totalWorkMinutes)
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Jam_Kerja_Lembur");
+      XLSX.writeFile(wb, `Rekap_Lembur_ATLM_${state.year}_${pad2(state.month)}.xlsx`);
+    }
+
+    function downloadJsonBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `db_jadwal_atlm_${state.year}_${pad2(state.month)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleJsonRestore(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          state = { ...createDefaultState(), ...data };
+          saveState();
+          initPeriodSelectors();
+          syncRoleUI();
+          renderAll();
+        } catch {
+          alert("File JSON tidak valid.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAllData() {
+      if (!confirm("Reset semua data ke pengaturan awal?")) return;
+      state = createDefaultState();
+      saveState();
+      initPeriodSelectors();
+      syncRoleUI();
+      renderAll();
+    }
+
+    document.getElementById("noteForm").onsubmit = (e) => {
+      e.preventDefault();
+      const text = document.getElementById("noteTitle").value.trim();
+      const date = document.getElementById("noteDate").value;
+      if (!text) return;
+      state.notes.unshift({ text, date });
+      saveState();
+      e.target.reset();
+      renderHomeTab();
+    };
+
+    document.getElementById("handoverForm").onsubmit = (e) => {
+      e.preventDefault();
+      state.handovers.unshift({
+        date: document.getElementById("hoDate").value,
+        shift: document.getElementById("hoShift").value,
+        officer: document.getElementById("hoOfficer").value.trim(),
+        pending: document.getElementById("hoPending").value.trim(),
+        critical: document.getElementById("hoCritical").value.trim(),
+        issue: document.getElementById("hoIssue").value.trim()
+      });
+      saveState();
+      e.target.reset();
+      renderHandoverList();
+    };
+
+    function updateClockWIB() {
+      const now = new Date();
+      const wib = now.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "full", timeStyle: "medium" });
+      document.getElementById("clockWIB").textContent = `${wib} WIB`;
+    }
+
+    function renderAll() {
+      renderHomeTab();
+      renderScheduleTab();
+      renderOvertimeTab();
+      renderStaffTab();
+      renderHandoverList();
+      renderSettingsTab();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initPeriodSelectors();
+      syncRoleUI();
+      switchTab("home");
+      renderAll();
+      updateClockWIB();
+      setInterval(updateClockWIB, 1000);
+    });
+  </script>
+</body>
+</html>
