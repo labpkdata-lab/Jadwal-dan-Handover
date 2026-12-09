@@ -1452,7 +1452,7 @@
         const getsBridgePrefer = isBridge && bridgeStaffSet.has(staff.id);
         const isRedDay = dObj ? dObj.isSundayOrHoliday : false;
 
-        const mainStaff = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+        const mainStaff = getStaffForDate(ds).filter(s => !s.group.startsWith("MIKRO"));
         const quota = dObj ? getDailyQuotaForDay(dObj) : { P: 12, S: 5, M: 5 };
         // Kuota efektif Siang: 2 SI + 2..3 LP = 4..5 petugas utama (maksimal 5 agar LP tidak melebihi 3)
         const targetSiangMin = Math.max(4, quota.S);
@@ -1524,7 +1524,7 @@
         prevPosMap = memoCache[prevDs] || computePositionsForDate(prevDs, monthDays, memoCache);
       }
 
-      const mainStaff = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      const mainStaff = getStaffForDate(ds).filter(s => !s.group.startsWith("MIKRO"));
       const result = {};
 
       ["P", "S", "M"].forEach(shiftCode => {
@@ -2059,7 +2059,7 @@
       }
 
       const buckets = { P: [], S: [], M: [], L: [], ABS: [] };
-      state.staff.forEach(s => {
+      getStaffForDate(homeSelectedDate).forEach(s => {
         const eff = getEffectiveShift(s, homeSelectedDate, monthDays);
         const pos = s.group.startsWith("MIKRO")
           ? (eff.code === "P" || eff.code === "S" ? "MIKRO" : "-")
@@ -2204,15 +2204,16 @@
       const posByDate = {};
       monthDays.forEach(d => { computePositionsForDate(d.date, monthDays, posByDate); });
 
-      let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      const monthStaffPool = getStaffForMonth(state.month);
+      let staffList = monthStaffPool.filter(s => !s.group.startsWith("MIKRO"));
       if (state.viewMode === "mikro") {
-        staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+        staffList = monthStaffPool.filter(s => s.group.startsWith("MIKRO"));
       }
 
       let warningDays = 0;
       const dailySummary = monthDays.map(d => {
         let p = 0, s = 0, m = 0, l = 0, abs = 0;
-        const mainStaff = state.staff.filter(st => !st.group.startsWith("MIKRO"));
+        const mainStaff = getStaffForDate(d.date).filter(st => !st.group.startsWith("MIKRO"));
         mainStaff.forEach(st => {
           const c = getEffectiveShift(st, d.date, monthDays).code;
           if (c === "P") p++;
@@ -2310,6 +2311,10 @@
           </td>`;
 
         monthDays.forEach(d => {
+          if (isStaffResignedOnDate(st, d.date)) {
+            html += `<td title="${st.shortName} resign mulai ${st.resignDate}" class="px-1 py-1.5 text-center border-r bg-slate-100 text-slate-400 font-normal">-</td>`;
+            return;
+          }
           const eff = getEffectiveShift(st, d.date, monthDays);
           const pos = posByDate[d.date]?.[st.id] || "";
           const displayVal = state.viewMode === "bagian"
@@ -2532,13 +2537,14 @@
 
     function getMonthlyStaffMetrics(staff, ym, monthDaysOpt) {
       const monthDays = monthDaysOpt || getAllDaysOfMonth(ym);
+      const activeMonthDays = monthDays.filter(d => !isStaffResignedOnDate(staff, d.date));
       let shiftHours = 0;
       let cellOvertimeHours = 0;
       let cP = 0, cS = 0, cM = 0, cL = 0, cHash = 0, cAbs = 0, cCuti = 0;
       let leaveDeltaSum = 0;
       const dailyCodes = [];
 
-      monthDays.forEach(d => {
+      activeMonthDays.forEach(d => {
         const eff = getEffectiveShift(staff, d.date, monthDays);
         const code = String(eff.code || "").trim().toUpperCase();
         dailyCodes.push(code);
@@ -2568,21 +2574,24 @@
       const manualEntry = getStaffManualOvertimeEntry(staff.id, ym);
       const extraOvertimeHours = Math.round((cellOvertimeHours + manualEntry.hours) * 10) / 10;
 
-      const redDatesCount = getMonthRedDatesCount(ym);
+      const redDatesCount = activeMonthDays.filter(d => isHoliday(d.date)).length;
       let mmBlocks = 0;
       let baseHakL = 0;
 
       if (staff.group === "TETAP") {
-        baseHakL = monthDays.filter(d => d.isSaturday || d.isSundayOrHoliday).length;
+        baseHakL = activeMonthDays.filter(d => d.isSaturday || d.isSundayOrHoliday).length;
       } else if (staff.group === "NONSHIFT" || staff.group.startsWith("MIKRO")) {
-        baseHakL = monthDays.filter(d => d.isSundayOrHoliday).length;
+        baseHakL = activeMonthDays.filter(d => d.isSundayOrHoliday).length;
       } else {
         mmBlocks = countMMBlocksInMonth(dailyCodes);
         baseHakL = Math.round(((2 * mmBlocks) + redDatesCount) * 10) / 10;
       }
 
       const holHoursInfo = getMonthNonSundayHolidayInfo(ym);
-      const minMonthlyHours = holHoursInfo.effectiveMinHours;
+      const isPartialResignMonth = activeMonthDays.length < monthDays.length;
+      const minMonthlyHours = isPartialResignMonth
+        ? Math.round((holHoursInfo.effectiveMinHours * (activeMonthDays.length / Math.max(1, monthDays.length))) * 10) / 10
+        : holHoursInfo.effectiveMinHours;
       const roundedHours = Math.round((shiftHours + extraOvertimeHours) * 10) / 10;
       const overtimeHours = Math.max(0, Math.round((roundedHours - minMonthlyHours) * 10) / 10);
       const totalOvertime = Math.round((overtimeHours + extraOvertimeHours) * 10) / 10;
@@ -2865,12 +2874,55 @@
       container.innerHTML = html;
 
       if (resignEl) {
-        resignEl.innerHTML = (!state.resigned || state.resigned.length === 0)
-          ? "Belum ada staf resign tercatat."
-          : state.resigned.map(r => `<div class="flex items-center justify-between py-1 border-b">
-              <span><b>${r.name}</b> (${r.group}) — Resign: ${r.resignDate || "-"}</span>
-              <button data-admin-only="true" onclick="requireAdmin(() => restoreResignedStaff('${r.id}'))" class="px-2.5 py-0.5 rounded bg-emerald-600 text-white text-[11px]">Aktifkan Kembali</button>
-            </div>`).join("");
+        if (!state.resigned || state.resigned.length === 0) {
+          resignEl.innerHTML = "Belum ada staf resign tercatat.";
+        } else {
+          resignEl.innerHTML = state.resigned.map(r => {
+            const resignYm = (r.resignDate && /^\d{4}-\d{2}/.test(r.resignDate)) ? r.resignDate.slice(0, 7) : state.month;
+            const mMetrics = getMonthlyStaffMetrics(r, resignYm);
+            const cumBal = getCumulativeLeaveBalance(r, resignYm, false);
+            const saldoVal = cumBal.savingsBalance;
+            const saldoLabel = saldoVal > 0
+              ? `<span class="text-emerald-800 font-bold">+${saldoVal} hari (Sisa Hak/Tabungan L)</span>`
+              : (saldoVal < 0 ? `<span class="text-rose-700 font-bold">${saldoVal} hari (Kelebihan Ambil L)</span>` : `<span class="text-slate-700 font-bold">0 hari (Lunas)</span>`);
+
+            return `<div class="p-3 mb-2 rounded-xl border border-[#dce3d2] bg-[#fafbf8] space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6ecdd] pb-1.5">
+                <div>
+                  <span class="font-bold text-slate-900 text-xs">${r.name}</span>
+                  <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-semibold">${r.group}</span>
+                  <span class="ml-2 text-[11px] text-rose-800 font-semibold">Efektif Resign: ${r.resignDate || "-"}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openResignedPersonalRecap('${r.id}')" class="px-2.5 py-1 rounded bg-[#4d5d3b] hover:bg-[#3d4b2f] text-white text-[11px] font-semibold">Lihat Rekap Detail</button>
+                  <button data-admin-only="true" onclick="requireAdmin(() => restoreResignedStaff('${r.id}'))" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">Aktifkan Kembali</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                <div class="bg-white p-2 rounded-lg border border-[#e6ecdd]">
+                  <div class="text-slate-500">Dinas Bulan ${resignYm}</div>
+                  <div class="font-bold text-slate-800">P:${mMetrics.cP} • S:${mMetrics.cS} • M:${mMetrics.cM}</div>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-[#e6ecdd]">
+                  <div class="text-slate-500">Hak L vs Terpakai</div>
+                  <div class="font-bold text-slate-800">Hak: ${mMetrics.hakL} hr • Pakai: ${mMetrics.cL} hr</div>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-[#e6ecdd]">
+                  <div class="text-slate-500">Sisa Saldo L Akhir</div>
+                  <div>${saldoLabel}</div>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-[#e6ecdd]">
+                  <div class="text-slate-500">Jam Kerja &amp; Lembur Bln Ini</div>
+                  <div class="font-bold text-sky-900">${mMetrics.totalHours}j / Min ${mMetrics.minMonthlyHours}j (+${mMetrics.totalOvertime}j)</div>
+                </div>
+                <div class="bg-white p-2 rounded-lg border border-[#e6ecdd]">
+                  <div class="text-slate-500">Kumulatif Lembur → L</div>
+                  <div class="font-bold text-purple-900">${cumBal.cumulativeOvertime}j → +${cumBal.overtimeEarnedL} L</div>
+                </div>
+              </div>
+            </div>`;
+          }).join("");
+        }
       }
       applyRolePermissions();
     }
@@ -2960,13 +3012,58 @@
       const idx = state.staff.findIndex(x => x.id === staffId);
       if (idx < 0) return;
       const st = state.staff[idx];
-      if (!confirm(`Keluarkan ${st.name} dari jadwal aktif karena resign?`)) return;
-      st.resignDate = new Date().toISOString().slice(0, 10);
+      const defaultDate = homeSelectedDate || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+      const inputResignDate = prompt(
+        `Masukkan tanggal mulai tidak aktif / resign untuk ${st.name} (YYYY-MM-DD).\nTanggal sebelum tanggal ini tetap tampil di matriks bulan berjalan:`,
+        defaultDate
+      );
+      if (inputResignDate === null) return;
+      const cleanDate = inputResignDate.trim() || defaultDate;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+        alert("Format tanggal harus YYYY-MM-DD, misalnya 2026-12-16.");
+        return;
+      }
+      st.resignDate = cleanDate;
       if (!state.resigned) state.resigned = [];
-      state.resigned.push(st);
+      const existingResIdx = state.resigned.findIndex(r => r.id === st.id);
+      if (existingResIdx >= 0) state.resigned[existingResIdx] = st;
+      else state.resigned.push(st);
       state.staff.splice(idx, 1);
       saveAndSync(true);
       renderAll();
+    }
+
+    function isStaffResignedOnDate(st, ds) {
+      if (!st || !st.resignDate || !ds) return false;
+      return ds >= st.resignDate;
+    }
+
+    function getStaffForDate(ds) {
+      const activeList = Array.isArray(state.staff) ? state.staff : [];
+      const resignedList = Array.isArray(state.resigned) ? state.resigned : [];
+      const combined = [];
+      const seen = new Set();
+      [...activeList, ...resignedList].forEach(st => {
+        if (!st || seen.has(st.id)) return;
+        if (st.resignDate && ds >= st.resignDate) return;
+        seen.add(st.id);
+        combined.push(st);
+      });
+      return combined;
+    }
+
+    function getStaffForMonth(ym) {
+      const activeList = Array.isArray(state.staff) ? state.staff : [];
+      const resignedList = Array.isArray(state.resigned) ? state.resigned : [];
+      const combined = [];
+      const seen = new Set();
+      [...activeList, ...resignedList].forEach(st => {
+        if (!st || seen.has(st.id)) return;
+        if (st.resignDate && st.resignDate.slice(0, 7) < ym) return;
+        seen.add(st.id);
+        combined.push(st);
+      });
+      return combined;
     }
 
     function restoreResignedStaff(staffId) {
@@ -3281,6 +3378,34 @@
       renderAll();
     }
 
+    function getAllKnownStaff() {
+      const activeList = Array.isArray(state.staff) ? state.staff : [];
+      const resignedList = Array.isArray(state.resigned) ? state.resigned : [];
+      const combined = [];
+      const seen = new Set();
+      [...activeList, ...resignedList].forEach(st => {
+        if (!st || seen.has(st.id)) return;
+        seen.add(st.id);
+        combined.push(st);
+      });
+      return combined;
+    }
+
+    function openResignedPersonalRecap(staffId) {
+      const r = (state.resigned || []).find(x => x.id === staffId);
+      if (r && r.resignDate && /^\d{4}-\d{2}/.test(r.resignDate)) {
+        state.month = r.resignDate.slice(0, 7);
+        const inp = document.getElementById("inputMonth");
+        if (inp) inp.value = state.month;
+      }
+      switchTab("stafview");
+      const sel = document.getElementById("stafViewSelect");
+      if (sel) {
+        sel.value = staffId;
+        renderStaffPersonalView();
+      }
+    }
+
     function populateStaffViewDropdown() {
       const sel = document.getElementById("stafViewSelect");
       const lbl = document.getElementById("stafViewMonthLabel");
@@ -3288,8 +3413,9 @@
       if (!sel) return;
       const q = (document.getElementById("stafViewSearchInput")?.value || "").toLowerCase().trim();
       const prevVal = sel.value;
-      const filtered = state.staff.filter(s => !q || s.name.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q));
-      sel.innerHTML = filtered.map(s => `<option value="${s.id}">${s.shortName} — ${s.name} (${s.group})</option>`).join("");
+      const pool = getAllKnownStaff();
+      const filtered = pool.filter(s => !q || s.name.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q));
+      sel.innerHTML = filtered.map(s => `<option value="${s.id}">${s.shortName} — ${s.name} (${s.group}${s.resignDate ? ` • Resign ${s.resignDate}` : ""})</option>`).join("");
       if (filtered.some(s => s.id === prevVal)) sel.value = prevVal;
     }
 
@@ -3303,7 +3429,7 @@
       const box = document.getElementById("stafViewContent");
       if (!sel || !box || !sel.value) return;
 
-      const st = state.staff.find(x => x.id === sel.value);
+      const st = getAllKnownStaff().find(x => x.id === sel.value);
       if (!st) return;
 
       const monthDays = getAllDaysOfMonth(state.month);
@@ -3316,6 +3442,14 @@
       let cP = 0, cS = 0, cM = 0, cL = 0, cAbs = 0;
 
       const rows = monthDays.map(d => {
+        if (isStaffResignedOnDate(st, d.date)) {
+          return `<tr class="border-b bg-slate-100/80 text-slate-400">
+            <td class="px-3 py-1.5 border-r font-medium">${d.date} (${d.dayName})</td>
+            <td class="px-3 py-1.5 border-r text-center"><span class="px-2 py-0.5 rounded font-bold bg-slate-200 text-slate-600">RESIGN</span></td>
+            <td class="px-3 py-1.5 border-r text-center">-</td>
+            <td class="px-3 py-1.5">Tidak aktif / Resign mulai ${st.resignDate}</td>
+          </tr>`;
+        }
         const eff = getEffectiveShift(st, d.date, monthDays);
         const posMap = monthPosCache[d.date] || computePositionsForDate(d.date, monthDays, monthPosCache);
         const pos = posMap[st.id] || eff.posOverride || "-";
@@ -3439,9 +3573,10 @@
       monthDays.forEach(d => computePositionsForDate(d.date, monthDays, posByDate));
 
       const isBagianMode = state.viewMode === "bagian";
-      let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      const monthPoolEx = getStaffForMonth(state.month);
+      let staffList = monthPoolEx.filter(s => !s.group.startsWith("MIKRO"));
       if (state.viewMode === "mikro") {
-        staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+        staffList = monthPoolEx.filter(s => s.group.startsWith("MIKRO"));
       }
 
       const headers = [
@@ -3484,6 +3619,7 @@ ${d.dayName}`),
         const mMetrics = getMonthlyStaffMetrics(st, state.month, monthDays);
         const cumBal = getCumulativeLeaveBalance(st, state.month, false);
         const dayVals = monthDays.map(d => {
+          if (isStaffResignedOnDate(st, d.date)) return "-";
           const eff = getEffectiveShift(st, d.date, monthDays);
           if (isBagianMode) {
             return (["P", "S", "M"].includes(eff.code) ? (posByDate[d.date]?.[st.id] || eff.code) : eff.code);
@@ -3584,9 +3720,10 @@ ${d.dayName}`),
       monthDays.forEach(d => computePositionsForDate(d.date, monthDays, posByDate));
       const isBagianMode = state.viewMode === "bagian";
 
-      let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      const monthPoolEx = getStaffForMonth(state.month);
+      let staffList = monthPoolEx.filter(s => !s.group.startsWith("MIKRO"));
       if (state.viewMode === "mikro") {
-        staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+        staffList = monthPoolEx.filter(s => s.group.startsWith("MIKRO"));
       }
 
       const codeColorCss = (code, isRed, isSat) => {
@@ -3618,6 +3755,9 @@ ${d.dayName}`),
         const saldoStr = saldoVal > 0 ? `+${saldoVal}` : `${saldoVal}`;
 
         const cellsHtml = monthDays.map(d => {
+          if (isStaffResignedOnDate(st, d.date)) {
+            return `<td style="border:1px solid #cbd5e1;padding:3px 1px;text-align:center;font-size:8.5px;background:#f1f5f9;color:#94a3b8;">-</td>`;
+          }
           const eff = getEffectiveShift(st, d.date, monthDays);
           const val = isBagianMode
             ? (["P", "S", "M"].includes(eff.code) ? (posByDate[d.date]?.[st.id] || eff.code) : eff.code)
