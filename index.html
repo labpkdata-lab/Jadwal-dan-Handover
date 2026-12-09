@@ -325,7 +325,7 @@
     <section id="panel-data" class="hidden space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div class="bg-white rounded-2xl border border-[#dce3d2] p-4 shadow-sm space-y-3">
-          <h2 class="text-sm font-bold text-[#2f3a22]">Kuota Minimal Harian &amp; Konversi Lembur ke L</h2>
+          <h2 class="text-sm font-bold text-[#2f3a22]">Kuota Minimal Harian, Ambang Jam &amp; Konversi Lembur</h2>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block font-semibold mb-1">Min Pagi (Hari Kerja)</label>
@@ -343,7 +343,16 @@
               <label class="block font-semibold mb-1">Jam Lembur = 1 Hari L</label>
               <input id="cfgOvertimeHoursPerL" type="number" step="0.5" min="1" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
             </div>
+            <div>
+              <label class="block font-semibold mb-1">Batas Dasar Jam Kerja/Bln</label>
+              <input id="cfgBaseMonthlyHours" type="number" step="1" min="1" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Pengurang Jam / Libur Non-Minggu</label>
+              <input id="cfgHolidayHoursReduction" type="number" step="0.5" min="0" class="w-full px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
+            </div>
           </div>
+          <p class="text-[11px] text-[#566447]">Setiap tanggal merah atau cuti bersama selain hari Minggu otomatis mengurangi batas jam kerja minimal bulanan sebesar nilai pengurang di atas.</p>
           <button data-admin-only="true" type="button" onclick="requireAdmin(updateQuotaConfig)" class="px-3.5 py-1.5 rounded-lg bg-[#4d5d3b] text-white font-semibold">
             Simpan Pengaturan Kuota &amp; Lembur
           </button>
@@ -369,10 +378,17 @@
         </div>
 
         <div class="bg-white rounded-2xl border border-[#dce3d2] p-4 shadow-sm space-y-3">
-          <h2 class="text-sm font-bold text-[#2f3a22]">Tanggal Merah / Cuti Bersama</h2>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-[#2f3a22]">Tanggal Merah &amp; Cuti Bersama</h2>
+            <span id="holidayMonthSummaryBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
             <input id="newHolidayDateInput" type="date" class="px-2.5 py-1.5 rounded-lg border border-[#dce3d2]" />
-            <button data-admin-only="true" type="button" onclick="requireAdmin(addHolidayDate)" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold">+ Tambah Tanggal</button>
+            <select id="newHolidayKindSelect" class="px-2.5 py-1.5 rounded-lg border border-[#dce3d2] bg-[#fafbf8]">
+              <option value="TM">Tanggal Merah</option>
+              <option value="CB">Cuti Bersama</option>
+            </select>
+            <button data-admin-only="true" type="button" onclick="requireAdmin(addHolidayDate)" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold">+ Tambah</button>
           </div>
           <div id="holidayListContainer" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"></div>
 
@@ -658,7 +674,8 @@
           state = {
             ...state,
             ...data.state,
-            quota: { overtimeHoursPerL: 7, ...(data.state.quota || {}) },
+            quota: { overtimeHoursPerL: 7, baseMonthlyHours: 150, holidayHoursReduction: 7, ...(data.state.quota || {}) },
+            cutiBersamaDates: Array.isArray(data.state.cutiBersamaDates) ? data.state.cutiBersamaDates : [],
             shiftLabels: { ...DEFAULT_SHIFT_LABELS, ...(data.state.shiftLabels || {}) },
             posCatalog: { ...DEFAULT_POS_CATALOG, ...(data.state.posCatalog || {}) },
             holidays: mergeHolidays(data.state.holidays)
@@ -792,11 +809,14 @@
         minPagiWeekday: 12,
         minPagiSat: 7,
         minOther: 5,
-        overtimeHoursPerL: 7
+        overtimeHoursPerL: 7,
+        baseMonthlyHours: 150,
+        holidayHoursReduction: 7
       },
       shiftLabels: { ...DEFAULT_SHIFT_LABELS },
       posCatalog: { ...DEFAULT_POS_CATALOG },
       customPosCodes: [],
+      cutiBersamaDates: [],
       holidays: ["2026-01-01", "2026-01-16", "2026-02-16", "2026-02-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-04-03", "2026-04-05", "2026-05-01", "2026-05-14", "2026-05-15", "2026-05-27", "2026-05-28", "2026-05-31", "2026-06-01", "2026-06-16", "2026-08-17", "2026-08-25", "2026-12-24", "2026-12-25", "2027-01-01", "2027-01-05", "2027-01-22", "2027-02-06", "2027-02-07", "2027-03-09", "2027-03-10", "2027-03-11", "2027-03-12", "2027-03-26", "2027-03-28", "2027-05-01", "2027-05-06", "2027-05-17", "2027-05-18", "2027-05-20", "2027-06-01", "2027-06-06", "2027-08-14", "2027-08-17", "2027-12-24", "2027-12-25"],
       adminEmails: [...DEFAULT_ADMIN_EMAILS],
       scheduleNotes: [],
@@ -1175,8 +1195,43 @@
       return Array.from(new Set([...DEFAULT_HOLIDAYS, ...list])).sort();
     }
 
+    function isCutiBersama(ds) {
+      return Array.isArray(state.cutiBersamaDates) && state.cutiBersamaDates.includes(ds);
+    }
+
     function isHoliday(ds) {
-      return Array.isArray(state.holidays) && state.holidays.includes(ds);
+      return (Array.isArray(state.holidays) && state.holidays.includes(ds)) || isCutiBersama(ds);
+    }
+
+    function getBaseMonthlyHours() {
+      const val = Number(state.quota?.baseMonthlyHours);
+      return Number.isFinite(val) && val > 0 ? val : 150;
+    }
+
+    function getHolidayHoursReduction() {
+      const val = Number(state.quota?.holidayHoursReduction);
+      return Number.isFinite(val) && val >= 0 ? val : getOvertimeRate();
+    }
+
+    function getMonthNonSundayHolidayInfo(ym) {
+      const days = getAllDaysOfMonth(ym);
+      const nonSundayOffDays = days.filter(d => d.dow !== 0 && d.isHoliday);
+      const cutiBersamaNonSun = nonSundayOffDays.filter(d => isCutiBersama(d.date)).length;
+      const redDateNonSun = nonSundayOffDays.length - cutiBersamaNonSun;
+      const baseHours = getBaseMonthlyHours();
+      const reductionPerDay = getHolidayHoursReduction();
+      const reducedHours = Math.round(nonSundayOffDays.length * reductionPerDay * 10) / 10;
+      const effectiveMinHours = Math.max(0, Math.round((baseHours - reducedHours) * 10) / 10);
+      return {
+        nonSundayOffCount: nonSundayOffDays.length,
+        cutiBersamaNonSun,
+        redDateNonSun,
+        baseHours,
+        reductionPerDay,
+        reducedHours,
+        effectiveMinHours,
+        dates: nonSundayOffDays.map(d => d.date)
+      };
     }
 
     function getAllDaysOfMonth(ym) {
@@ -1643,7 +1698,8 @@
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.staff)) {
             state = { ...state, ...parsed };
-            state.quota = { overtimeHoursPerL: 7, ...state.quota };
+            state.quota = { overtimeHoursPerL: 7, baseMonthlyHours: 150, holidayHoursReduction: 7, ...state.quota };
+            if (!Array.isArray(state.cutiBersamaDates)) state.cutiBersamaDates = [];
             state.shiftLabels = { ...DEFAULT_SHIFT_LABELS, ...(parsed.shiftLabels || {}) };
             state.posCatalog = { ...(parsed.posCatalog || {}), ...DEFAULT_POS_CATALOG };
             state.customPosCodes = Array.isArray(parsed.customPosCodes) ? parsed.customPosCodes : [];
@@ -2154,11 +2210,15 @@
         return { p, s, m, l, abs, q, ok };
       });
 
+      const monthHoursInfo = getMonthNonSundayHolidayInfo(state.month);
       const warnEl = document.getElementById("warningSummary");
       if (warnEl) {
+        const jamInfoStr = monthHoursInfo.nonSundayOffCount > 0
+          ? ` • Target Jam: ${monthHoursInfo.effectiveMinHours}j (${monthHoursInfo.baseHours}j - ${monthHoursInfo.nonSundayOffCount} libur non-Min × ${monthHoursInfo.reductionPerDay}j)`
+          : ` • Target Jam: ${monthHoursInfo.effectiveMinHours}j`;
         warnEl.textContent = warningDays > 0
-          ? `⚠️ ${warningDays} hari di bawah kuota minimal (${getShiftLabel("P")}/${getShiftLabel("S")}/${getShiftLabel("M")})`
-          : `✅ Semua hari memenuhi kuota minimal (Jatah Libur dasar bulan ini: ${targetLeaveInfo.total} hari)`;
+          ? `⚠️ ${warningDays} hari di bawah kuota minimal (${getShiftLabel("P")}/${getShiftLabel("S")}/${getShiftLabel("M")})${jamInfoStr}`
+          : `✅ Kuota minimal terpenuhi (Jatah L dasar: ${targetLeaveInfo.total} hr${jamInfoStr})`;
       }
 
       if (state.viewMode === "perpos") {
@@ -2208,8 +2268,8 @@
             <th class="px-2 py-2 text-center border-r bg-[#eef3e6] text-[#2f3a22]" title="Hak L bulan berjalan = (2 x blok MM) + jumlah tanggal merah + bonus L dari lembur">Hak L</th>
             <th class="px-2 py-2 text-center border-r bg-amber-100 text-amber-950" title="Saldo akumulasi L: (+) Tabungan L, (-) Hutang L, (0) Lunas">Saldo L</th>
             <th class="px-2 py-2 text-center border-r bg-rose-50" title="Ketidakhadiran di luar jatah L (CT, SKT, IZN, IB, DL, DLL)">Abs</th>
-            <th class="px-2 py-2 text-center border-r bg-sky-100 text-sky-950" title="Total jam kerja aktual termasuk tambahan jam lembur">Jam</th>
-            <th class="px-2 py-2 text-center border-r bg-rose-100 text-rose-950" title="Total jam lembur bulan ini (kelebihan >150j + tambahan jam lembur)">Lembur</th>
+            <th class="px-2 py-2 text-center border-r bg-sky-100 text-sky-950" title="Total jam kerja aktual vs target minimal ${monthHoursInfo.effectiveMinHours}j">Jam (Min ${monthHoursInfo.effectiveMinHours}j)</th>
+            <th class="px-2 py-2 text-center border-r bg-rose-100 text-rose-950" title="Total jam lembur bulan ini (kelebihan >${monthHoursInfo.effectiveMinHours}j + tambahan jam lembur)">Lembur</th>
             <th class="px-2 py-2 text-center bg-purple-100 text-purple-950" title="Akumulasi jam lembur kumulatif & konversi ke hari L">Kum. Lembur → L</th>
           </tr>
         </thead>
@@ -2223,7 +2283,7 @@
         const saldoCls = saldoVal > 0
           ? "bg-emerald-100 text-emerald-900 font-bold"
           : (saldoVal < 0 ? "bg-rose-100 text-rose-900 font-bold" : "text-slate-700 font-semibold");
-        const jamCls = mMetrics.totalHours < 150 ? "bg-amber-100 text-amber-950 font-bold" : "text-sky-950 font-bold";
+        const jamCls = mMetrics.totalHours < mMetrics.minMonthlyHours ? "bg-amber-100 text-amber-950 font-bold" : "text-sky-950 font-bold";
 
         html += `<tr class="border-b hover:bg-slate-50/80 bg-white">
           <td class="sticky-col-1 px-2 py-1.5 text-center border-r text-slate-500">${idx + 1}</td>
@@ -2257,7 +2317,7 @@
           <td class="px-2 py-1.5 text-center border-r ${saldoCls}" title="${saldoVal > 0 ? "Tabungan L" : (saldoVal < 0 ? "Hutang L" : "Saldo L Pas")}">${saldoText}</td>
           <td class="px-2 py-1.5 text-center border-r font-bold bg-rose-50/50">${mMetrics.cAbs}</td>
           <td class="px-2 py-1.5 text-center border-r ${jamCls}">${mMetrics.totalHours}j</td>
-          <td class="px-2 py-1.5 text-center border-r font-bold ${mMetrics.totalOvertime > 0 ? "bg-rose-100 text-rose-900" : "text-slate-400"}" title="Lembur >150j: ${mMetrics.overtimeHours}j + Tambahan Lembur: ${mMetrics.extraOvertimeHours}j">${mMetrics.totalOvertime > 0 ? "+" + mMetrics.totalOvertime + "j" : "0"}</td>
+          <td class="px-2 py-1.5 text-center border-r font-bold ${mMetrics.totalOvertime > 0 ? "bg-rose-100 text-rose-900" : "text-slate-400"}" title="Lembur >${mMetrics.minMonthlyHours}j: ${mMetrics.overtimeHours}j + Tambahan Lembur: ${mMetrics.extraOvertimeHours}j">${mMetrics.totalOvertime > 0 ? "+" + mMetrics.totalOvertime + "j" : "0"}</td>
           <td class="px-2 py-1.5 text-center font-bold bg-purple-50/70 text-purple-950 whitespace-nowrap" title="Kumulatif lembur: ${cumBal.cumulativeOvertime}j (${getOvertimeRate()}j = 1 L)">${cumBal.cumulativeOvertime}j → +${cumBal.overtimeEarnedL} L</td>
         </tr>`;
       });
@@ -2417,7 +2477,7 @@
 
     function getMonthRedDatesCount(ym) {
       const days = getAllDaysOfMonth(ym);
-      return days.filter(d => Array.isArray(state.holidays) && state.holidays.includes(d.date)).length;
+      return days.filter(d => isHoliday(d.date)).length;
     }
 
     function countMMBlocksInMonth(codesArr) {
@@ -2504,8 +2564,10 @@
         baseHakL = Math.round(((2 * mmBlocks) + redDatesCount) * 10) / 10;
       }
 
+      const holHoursInfo = getMonthNonSundayHolidayInfo(ym);
+      const minMonthlyHours = holHoursInfo.effectiveMinHours;
       const roundedHours = Math.round((shiftHours + extraOvertimeHours) * 10) / 10;
-      const overtimeHours = Math.max(0, Math.round((roundedHours - 150) * 10) / 10);
+      const overtimeHours = Math.max(0, Math.round((roundedHours - minMonthlyHours) * 10) / 10);
       const totalOvertime = Math.round((overtimeHours + extraOvertimeHours) * 10) / 10;
 
       const overtimeBonusL = convertOvertimeToLeaveDays(totalOvertime);
@@ -2525,6 +2587,9 @@
         sisaJatahBulanIni,
         netMonthL,
         totalHours: roundedHours,
+        minMonthlyHours,
+        nonSundayOffCount: holHoursInfo.nonSundayOffCount,
+        reducedHours: holHoursInfo.reducedHours,
         extraOvertimeHours,
         manualOvertimeNote: manualEntry.note,
         manualLeaveDays: manualLeaveEntry.days,
@@ -3099,6 +3164,10 @@
       document.getElementById("cfgMinPagiSat").value = state.quota.minPagiSat;
       document.getElementById("cfgMinOther").value = state.quota.minOther;
       document.getElementById("cfgOvertimeHoursPerL").value = getOvertimeRate();
+      const baseHrsEl = document.getElementById("cfgBaseMonthlyHours");
+      const redHrsEl = document.getElementById("cfgHolidayHoursReduction");
+      if (baseHrsEl) baseHrsEl.value = getBaseMonthlyHours();
+      if (redHrsEl) redHrsEl.value = getHolidayHoursReduction();
       document.getElementById("cfgClientId").value = localStorage.getItem("atlm_gdrive_client_id") || "";
 
       const urlInp = document.getElementById("cfgAppsScriptUrl");
@@ -3108,13 +3177,28 @@
       if (pinInp) pinInp.value = getAdminPin();
       if (pinStatus) pinStatus.textContent = getAdminPin() ? "PIN aktif" : "Tanpa PIN";
 
+      const sumBadge = document.getElementById("holidayMonthSummaryBadge");
+      if (sumBadge) {
+        const inf = getMonthNonSundayHolidayInfo(state.month);
+        sumBadge.textContent = `${state.month}: Min ${inf.effectiveMinHours}j (-${inf.reducedHours}j)`;
+      }
+
       const holEl = document.getElementById("holidayListContainer");
       if (holEl) {
-        holEl.innerHTML = (state.holidays || []).map(h => `
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-200">
-            ${h}
+        const allDates = Array.from(new Set([...(state.holidays || []), ...(state.cutiBersamaDates || [])])).sort();
+        holEl.innerHTML = allDates.map(h => {
+          const isCB = isCutiBersama(h);
+          const dow = parseDateUTC(h).getUTCDay();
+          const dayTag = DAY_NAMES_ID[dow];
+          const badgeCls = isCB
+            ? "bg-amber-100 text-amber-950 border-amber-300"
+            : "bg-rose-100 text-rose-900 border-rose-200";
+          return `
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border ${badgeCls}">
+            ${h} (${dayTag})${isCB ? " <b>[CB]</b>" : ""}
             <button data-admin-only="true" onclick="requireAdmin(() => removeHolidayDate('${h}'))" class="font-bold hover:text-rose-700">×</button>
-          </span>`).join("");
+          </span>`;
+        }).join("");
       }
 
       renderShiftLabelsEditor();
@@ -3144,6 +3228,9 @@
       state.quota.minPagiSat = Number(document.getElementById("cfgMinPagiSat").value) || 7;
       state.quota.minOther = Number(document.getElementById("cfgMinOther").value) || 5;
       state.quota.overtimeHoursPerL = Math.max(1, Number(document.getElementById("cfgOvertimeHoursPerL").value) || 7);
+      state.quota.baseMonthlyHours = Math.max(1, Number(document.getElementById("cfgBaseMonthlyHours")?.value) || 150);
+      const redInput = Number(document.getElementById("cfgHolidayHoursReduction")?.value);
+      state.quota.holidayHoursReduction = Number.isFinite(redInput) && redInput >= 0 ? redInput : 7;
       const cid = (document.getElementById("cfgClientId")?.value || "").trim();
       try { localStorage.setItem("atlm_gdrive_client_id", cid); } catch (e) {}
       saveAndSync(true);
@@ -3152,8 +3239,18 @@
 
     function addHolidayDate() {
       const val = document.getElementById("newHolidayDateInput").value;
+      const kind = document.getElementById("newHolidayKindSelect")?.value || "TM";
       if (!val) return;
       state.holidays = mergeHolidays([...(state.holidays || []), val]);
+      if (!Array.isArray(state.cutiBersamaDates)) state.cutiBersamaDates = [];
+      if (kind === "CB") {
+        if (!state.cutiBersamaDates.includes(val)) {
+          state.cutiBersamaDates.push(val);
+          state.cutiBersamaDates.sort();
+        }
+      } else {
+        state.cutiBersamaDates = state.cutiBersamaDates.filter(x => x !== val);
+      }
       saveAndSync(true);
       renderAdminSettings();
       renderAll();
@@ -3161,6 +3258,7 @@
 
     function removeHolidayDate(ds) {
       state.holidays = (state.holidays || []).filter(x => x !== ds);
+      state.cutiBersamaDates = (state.cutiBersamaDates || []).filter(x => x !== ds);
       saveAndSync(true);
       renderAdminSettings();
       renderAll();
@@ -3230,8 +3328,9 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
           <div class="bg-white p-3 rounded-xl border">
             <div class="text-slate-500">Jam Kerja Aktual &amp; Lembur Bln Ini</div>
-            <div class="text-lg font-bold ${mMetrics.totalHours < 150 ? "text-amber-700" : "text-sky-900"} mt-0.5">${mMetrics.totalHours} Jam</div>
+            <div class="text-lg font-bold ${mMetrics.totalHours < mMetrics.minMonthlyHours ? "text-amber-700" : "text-sky-900"} mt-0.5">${mMetrics.totalHours} Jam <span class="text-xs font-semibold text-slate-500">/ Min ${mMetrics.minMonthlyHours}j</span></div>
             <div class="text-[11px] mt-0.5 ${mMetrics.totalOvertime > 0 ? "text-rose-700 font-semibold" : "text-slate-500"}">P:${cP} • S:${cS} • M:${cM} • Lembur: <b>+${mMetrics.totalOvertime}j</b>${mMetrics.extraOvertimeHours > 0 ? ` (Tambahan +${mMetrics.extraOvertimeHours}j)` : ""}</div>
+            ${mMetrics.nonSundayOffCount > 0 ? `<div class="text-[10px] text-amber-800 mt-0.5">Pengurang ambang: -${mMetrics.reducedHours}j (${mMetrics.nonSundayOffCount} tgl merah/CB non-Minggu)</div>` : ""}
             ${mMetrics.manualOvertimeNote ? `<div class="text-[10px] text-slate-500 mt-0.5">Catatan lembur: ${mMetrics.manualOvertimeNote}</div>` : ""}
           </div>
           <div class="bg-white p-3 rounded-xl border">
@@ -3269,14 +3368,14 @@
     function exportScheduleExcel() {
       const monthDays = getAllDaysOfMonth(state.month);
       const wsData = [
-        ["No", "Nama Lengkap", "Nama Singkat", "Kelompok", ...monthDays.map(d => `${d.day} (${d.dayName})`), "P", "S", "M", "L", "Hak L", "Saldo L", "Absen", "Jam Aktual", "Lembur (Jam)", "Kum. Lembur (Jam)", "Konversi Lembur (L)"]
+        ["No", "Nama Lengkap", "Nama Singkat", "Kelompok", ...monthDays.map(d => `${d.day} (${d.dayName})`), "P", "S", "M", "L", "Hak L", "Saldo L", "Absen", "Target Jam Min", "Jam Aktual", "Lembur (Jam)", "Kum. Lembur (Jam)", "Konversi Lembur (L)"]
       ];
 
       state.staff.forEach((st, idx) => {
         const mMetrics = getMonthlyStaffMetrics(st, state.month, monthDays);
         const cumBal = getCumulativeLeaveBalance(st, state.month, false);
         const codes = monthDays.map(d => getEffectiveShift(st, d.date, monthDays).code);
-        wsData.push([idx + 1, st.name, st.shortName, st.group, ...codes, mMetrics.cP, mMetrics.cS, mMetrics.cM, mMetrics.cL, mMetrics.hakL, cumBal.savingsBalance, mMetrics.cAbs, mMetrics.totalHours, mMetrics.totalOvertime, cumBal.cumulativeOvertime, cumBal.overtimeEarnedL]);
+        wsData.push([idx + 1, st.name, st.shortName, st.group, ...codes, mMetrics.cP, mMetrics.cS, mMetrics.cM, mMetrics.cL, mMetrics.hakL, cumBal.savingsBalance, mMetrics.cAbs, mMetrics.minMonthlyHours, mMetrics.totalHours, mMetrics.totalOvertime, cumBal.cumulativeOvertime, cumBal.overtimeEarnedL]);
       });
 
       const wb = XLSX.utils.book_new();
