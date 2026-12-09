@@ -147,6 +147,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs">
+          <label data-admin-only="true" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white font-semibold cursor-pointer">
+            Import Excel
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="requireAdmin(() => handleExcelUpload(event))" class="hidden" />
+          </label>
           <button data-admin-only="true" type="button" onclick="requireAdmin(autoOptimizeMonthLeave)" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold">
             Alokasi Otomatis L &amp; Lembur
           </button>
@@ -3298,14 +3302,146 @@
     function handleExcelUpload(e) {
       const file = e.target.files?.[0];
       if (!file) return;
+
       const reader = new FileReader();
       reader.onload = ev => {
-        const wb = XLSX.read(ev.target.result, { type: "binary" });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-        alert(`File Excel berhasil dibaca (${rows.length} baris).`);
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const sheetName = wb.SheetNames[0];
+          const ws = wb.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+
+          if (!rows || rows.length < 2) {
+            alert("File Excel kosong atau format tidak sesuai.");
+            return;
+          }
+
+          // Tentukan bulan target dari nama sheet (misal: Jadwal_2026-12) atau dari input bulan aktif
+          const ymMatch = String(sheetName).match(/(\d{4}-\d{2})/);
+          const targetYM = ymMatch ? ymMatch[1] : state.month;
+          const maxDays = daysInMonth(targetYM);
+
+          // Cari baris header yang memuat kolom tanggal (1, 2, 3, ... atau "1 (Sel)")
+          let headerRowIdx = -1;
+          let dateColMap = {};
+          let nameColIndices = [];
+
+          for (let r = 0; r < Math.min(rows.length, 10); r++) {
+            const row = rows[r];
+            const tempDateCols = {};
+            const tempNameCols = [];
+
+            row.forEach((cellVal, cIdx) => {
+              const txt = String(cellVal || "").trim();
+              const lower = txt.toLowerCase();
+
+              if (lower.includes("nama")) {
+                tempNameCols.push(cIdx);
+              }
+
+              // Cocokkan kolom tanggal: "1", "01", "1 (Sel)", "2 (Rab)", dll.
+              const dayMatch = txt.match(/^0?([1-9]|[12]\d|3[01])(?:\s*\(|$)/);
+              if (dayMatch) {
+                const dNum = Number(dayMatch[1]);
+                if (dNum >= 1 && dNum <= maxDays) {
+                  tempDateCols[cIdx] = dNum;
+                }
+              }
+            });
+
+            if (Object.keys(tempDateCols).length >= 15) {
+              headerRowIdx = r;
+              dateColMap = tempDateCols;
+              nameColIndices = tempNameCols.length ? tempNameCols : [1, 2];
+              break;
+            }
+          }
+
+          if (headerRowIdx === -1) {
+            alert("Header tanggal (1 s/d 31) tidak ditemukan. Pastikan format tabel menggunakan baris header tanggal.");
+            return;
+          }
+
+          if (!confirm(`Import jadwal dari sheet "${sheetName}" ke bulan ${targetYM}?\n\nData shift yang ada di Excel akan diterapkan ke matriks ${targetYM} dan otomatis menjadi acuan siklus bulan berikutnya.`)) {
+            e.target.value = "";
+            return;
+          }
+
+          if (!state.overrides) state.overrides = {};
+          const validShiftCodes = new Set(["P", "S", "M", "L", "#", "CT", "SKT", "IZN", "IB", "DL", "B"]);
+          let matchedStaffCount = 0;
+          let updatedCellsCount = 0;
+          const unmatchedNames = [];
+
+          for (let r = headerRowIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            if (!row || row.every(v => String(v || "").trim() === "")) continue;
+
+            // Cari kecocokan staf berdasarkan Nama Singkat atau Nama Lengkap
+            let foundStaff = null;
+            let rawRowName = "";
+
+            for (const cIdx of nameColIndices) {
+              const candidate = String(row[cIdx] || "").trim();
+              if (!candidate) continue;
+              if (!rawRowName) rawRowName = candidate;
+              const candUpper = candidate.toUpperCase();
+
+              foundStaff = state.staff.find(s =>
+                s.shortName.toUpperCase() === candUpper ||
+                s.name.toUpperCase() === candUpper ||
+                s.name.toUpperCase().startsWith(candUpper + ",") ||
+                s.name.toUpperCase().startsWith(candUpper + " ")
+              );
+              if (foundStaff) break;
+            }
+
+            if (!foundStaff) {
+              if (rawRowName && !rawRowName.toLowerCase().includes("total") && !rawRowName.toLowerCase().includes("rekap")) {
+                unmatchedNames.push(rawRowName);
+              }
+              continue;
+            }
+
+            matchedStaffCount++;
+
+            Object.entries(dateColMap).forEach(([cIdxStr, dNum]) => {
+              const cIdx = Number(cIdxStr);
+              const rawCode = normalizeShiftCode(row[cIdx]);
+              if (!rawCode || !validShiftCodes.has(rawCode)) return;
+
+              const ds = `${targetYM}-${pad2(dNum)}`;
+              if (!state.overrides[ds]) state.overrides[ds] = {};
+              const prev = state.overrides[ds][foundStaff.id] || {};
+
+              state.overrides[ds][foundStaff.id] = {
+                code: rawCode,
+                note: prev.note || `Import Excel (${targetYM})`,
+                pos: prev.pos || "",
+                overtimeHours: typeof prev.overtimeHours === "number" ? prev.overtimeHours : 0,
+                leaveDelta: typeof prev.leaveDelta === "number" ? prev.leaveDelta : 0
+              };
+              updatedCellsCount++;
+            });
+          }
+
+          state.month = targetYM;
+          saveAndSync(true);
+          renderAll();
+
+          let msg = `Import Excel selesai!\n• Bulan target: ${targetYM}\n• Staf cocok: ${matchedStaffCount} orang\n• Sel jadwal diperbarui: ${updatedCellsCount} sel`;
+          if (unmatchedNames.length > 0) {
+            msg += `\n\nNama tidak ditemukan di Data Staf (${unmatchedNames.length}):\n- ${unmatchedNames.slice(0, 8).join("\n- ")}`;
+          }
+          alert(msg);
+        } catch (err) {
+          alert("Gagal membaca file Excel: " + err.message);
+        } finally {
+          e.target.value = "";
+        }
       };
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     }
 
     function renderAll() {
