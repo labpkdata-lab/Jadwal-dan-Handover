@@ -40,6 +40,9 @@
         <button type="button" onclick="exportScheduleExcel()" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 font-semibold">
           Export Excel
         </button>
+        <button type="button" onclick="exportSchedulePdfView()" class="px-3 py-1 rounded-lg bg-rose-800 hover:bg-rose-700 font-semibold">
+          Export PDF
+        </button>
       </div>
     </div>
 
@@ -136,7 +139,12 @@
     <section id="panel-jadwal" class="hidden space-y-3">
       <div class="bg-white rounded-2xl border border-[#dce3d2] p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <input id="inputMonth" type="month" onchange="changeMonth(this.value)" class="px-3 py-1.5 rounded-lg border border-[#dce3d2] text-xs font-bold" />
+          <div class="inline-flex items-center gap-1">
+            <button type="button" onclick="stepMatrixMonth(-1)" title="Bulan sebelumnya" class="px-2 py-1.5 rounded-lg border border-[#dce3d2] bg-[#fafbf8] hover:bg-[#eef2e6] text-xs font-bold">‹</button>
+            <input id="inputMonth" type="month" onchange="changeMonth(this.value)" class="px-2.5 py-1.5 rounded-lg border border-[#dce3d2] text-xs font-bold" />
+            <button type="button" onclick="stepMatrixMonth(1)" title="Bulan berikutnya" class="px-2 py-1.5 rounded-lg border border-[#dce3d2] bg-[#fafbf8] hover:bg-[#eef2e6] text-xs font-bold">›</button>
+            <button type="button" onclick="changeMonth('2027-01')" class="px-2.5 py-1.5 rounded-lg bg-[#4d5d3b] hover:bg-[#3d4b2f] text-white text-xs font-semibold">Jan 2027</button>
+          </div>
           <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-xs">
             <button id="mode-shift" type="button" onclick="setViewMode('shift')" class="px-3 py-1.5 font-medium bg-blue-600 text-white">Shift</button>
             <button id="mode-bagian" type="button" onclick="setViewMode('bagian')" class="px-3 py-1.5 font-medium bg-white text-slate-700 hover:bg-slate-50">Pos Bagian</button>
@@ -2149,8 +2157,17 @@
     function changeMonth(val) {
       if (!val) return;
       state.month = val;
+      const inp = document.getElementById("inputMonth");
+      if (inp && inp.value !== val) inp.value = val;
       persistLocal();
-      renderMatrix();
+      renderAll();
+    }
+
+    function stepMatrixMonth(delta) {
+      const [y, m] = (state.month || "2026-12").split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+      const nextYM = `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`;
+      changeMonth(nextYM);
     }
 
     function setViewMode(mode) {
@@ -3365,23 +3382,327 @@
         </div>`;
     }
 
+    function getExcelStyleForCode(code, isRedDay, isSat) {
+      const c = normalizeShiftCode(code);
+      const thinBorder = {
+        top: { style: "thin", color: { rgb: "D1D5DB" } },
+        bottom: { style: "thin", color: { rgb: "D1D5DB" } },
+        left: { style: "thin", color: { rgb: "D1D5DB" } },
+        right: { style: "thin", color: { rgb: "D1D5DB" } }
+      };
+
+      let fillRgb = isRedDay ? "FFF5F5" : (isSat ? "FFFBEB" : "FFFFFF");
+      let fontColor = isRedDay ? "991B1B" : "1E293B";
+      let bold = false;
+
+      if (c === "P") {
+        fillRgb = "E0F2FE";
+        fontColor = "0C4A6E";
+        bold = true;
+      } else if (c === "S") {
+        fillRgb = "FEF3C7";
+        fontColor = "78350F";
+        bold = true;
+      } else if (c === "M") {
+        fillRgb = "E0E7FF";
+        fontColor = "312E81";
+        bold = true;
+      } else if (c === "L") {
+        fillRgb = "DCFCE7";
+        fontColor = "14532D";
+        bold = true;
+      } else if (c === "#") {
+        fillRgb = "CCFBF1";
+        fontColor = "115E59";
+        bold = true;
+      } else if (c === "B") {
+        fillRgb = "F3E8FF";
+        fontColor = "581C87";
+        bold = true;
+      } else if (["CT", "SKT", "IZN", "IB", "DL"].includes(c)) {
+        fillRgb = "FFE4E6";
+        fontColor = "9F1239";
+        bold = true;
+      }
+
+      return {
+        font: { name: "Calibri", sz: 10, bold, color: { rgb: fontColor } },
+        fill: { patternType: "solid", fgColor: { rgb: fillRgb } },
+        alignment: { horizontal: "center", vertical: "center" },
+        border: thinBorder
+      };
+    }
+
     function exportScheduleExcel() {
       const monthDays = getAllDaysOfMonth(state.month);
-      const wsData = [
-        ["No", "Nama Lengkap", "Nama Singkat", "Kelompok", ...monthDays.map(d => `${d.day} (${d.dayName})`), "P", "S", "M", "L", "Hak L", "Saldo L", "Absen", "Target Jam Min", "Jam Aktual", "Lembur (Jam)", "Kum. Lembur (Jam)", "Konversi Lembur (L)"]
+      const posByDate = {};
+      monthDays.forEach(d => computePositionsForDate(d.date, monthDays, posByDate));
+
+      const isBagianMode = state.viewMode === "bagian";
+      let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      if (state.viewMode === "mikro") {
+        staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+      }
+
+      const headers = [
+        "No", "Nama Staf ATLM", "Kelompok",
+        ...monthDays.map(d => `${d.day}
+${d.dayName}`),
+        "P", "S", "M", "L", "Hak L", "Saldo L", "Abs", "Jam", "Lembur", "Kum. Lembur → L"
       ];
 
-      state.staff.forEach((st, idx) => {
+      const wsData = [headers];
+      const cellStyles = {};
+      const thinBorder = {
+        top: { style: "thin", color: { rgb: "CBD5E1" } },
+        bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+        left: { style: "thin", color: { rgb: "CBD5E1" } },
+        right: { style: "thin", color: { rgb: "CBD5E1" } }
+      };
+
+      // Style header
+      headers.forEach((_, cIdx) => {
+        const addr = XLSX.utils.encode_cell({ r: 0, c: cIdx });
+        let bg = "364328";
+        let fg = "FFFFFF";
+        if (cIdx >= 3 && cIdx < 3 + monthDays.length) {
+          const dObj = monthDays[cIdx - 3];
+          if (dObj.isSundayOrHoliday) { bg = "FEE2E2"; fg = "991B1B"; }
+          else if (dObj.isSaturday) { bg = "FEF3C7"; fg = "92400E"; }
+          else { bg = "EEF2E6"; fg = "1E293B"; }
+        }
+        cellStyles[addr] = {
+          font: { name: "Calibri", sz: 10, bold: true, color: { rgb: fg } },
+          fill: { patternType: "solid", fgColor: { rgb: bg } },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: thinBorder
+        };
+      });
+
+      staffList.forEach((st, idx) => {
+        const rowIdx = idx + 1;
         const mMetrics = getMonthlyStaffMetrics(st, state.month, monthDays);
         const cumBal = getCumulativeLeaveBalance(st, state.month, false);
-        const codes = monthDays.map(d => getEffectiveShift(st, d.date, monthDays).code);
-        wsData.push([idx + 1, st.name, st.shortName, st.group, ...codes, mMetrics.cP, mMetrics.cS, mMetrics.cM, mMetrics.cL, mMetrics.hakL, cumBal.savingsBalance, mMetrics.cAbs, mMetrics.minMonthlyHours, mMetrics.totalHours, mMetrics.totalOvertime, cumBal.cumulativeOvertime, cumBal.overtimeEarnedL]);
+        const dayVals = monthDays.map(d => {
+          const eff = getEffectiveShift(st, d.date, monthDays);
+          if (isBagianMode) {
+            return (["P", "S", "M"].includes(eff.code) ? (posByDate[d.date]?.[st.id] || eff.code) : eff.code);
+          }
+          return eff.code;
+        });
+
+        const saldoVal = cumBal.savingsBalance;
+        const saldoStr = saldoVal > 0 ? `+${saldoVal}` : `${saldoVal}`;
+        const kumStr = `${cumBal.cumulativeOvertime}j → +${cumBal.overtimeEarnedL} L`;
+
+        const rowArr = [
+          idx + 1,
+          `${st.shortName} (${st.group})`,
+          st.group,
+          ...dayVals,
+          mMetrics.cP,
+          mMetrics.cS,
+          mMetrics.cM,
+          mMetrics.cL,
+          mMetrics.hakL,
+          saldoStr,
+          mMetrics.cAbs,
+          `${mMetrics.totalHours}j`,
+          mMetrics.totalOvertime > 0 ? `+${mMetrics.totalOvertime}j` : "0",
+          kumStr
+        ];
+        wsData.push(rowArr);
+
+        // No & Nama & Kelompok
+        cellStyles[XLSX.utils.encode_cell({ r: rowIdx, c: 0 })] = {
+          font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "475569" } },
+          fill: { patternType: "solid", fgColor: { rgb: "F8FAFC" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: thinBorder
+        };
+        cellStyles[XLSX.utils.encode_cell({ r: rowIdx, c: 1 })] = {
+          font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "1E293B" } },
+          fill: { patternType: "solid", fgColor: { rgb: "FFFFFF" } },
+          alignment: { horizontal: "left", vertical: "center" },
+          border: thinBorder
+        };
+        cellStyles[XLSX.utils.encode_cell({ r: rowIdx, c: 2 })] = {
+          font: { name: "Calibri", sz: 9, color: { rgb: "64748B" } },
+          fill: { patternType: "solid", fgColor: { rgb: "F8FAFC" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: thinBorder
+        };
+
+        // Hari-hari
+        monthDays.forEach((dObj, dIdx) => {
+          const eff = getEffectiveShift(st, dObj.date, monthDays);
+          const colIdx = 3 + dIdx;
+          const addr = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx });
+          cellStyles[addr] = getExcelStyleForCode(eff.code, dObj.isSundayOrHoliday, dObj.isSaturday);
+        });
+
+        // Kolom ringkasan kanan
+        const sumStartCol = 3 + monthDays.length;
+        for (let k = 0; k < 10; k++) {
+          const addr = XLSX.utils.encode_cell({ r: rowIdx, c: sumStartCol + k });
+          cellStyles[addr] = {
+            font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "1E293B" } },
+            fill: { patternType: "solid", fgColor: { rgb: k === 9 ? "F3E8FF" : "F8FAFC" } },
+            alignment: { horizontal: "center", vertical: "center" },
+            border: thinBorder
+          };
+        }
       });
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+      Object.entries(cellStyles).forEach(([addr, stObj]) => {
+        if (ws[addr]) ws[addr].s = stObj;
+      });
+
+      ws["!cols"] = [
+        { wch: 5 },
+        { wch: 22 },
+        { wch: 12 },
+        ...monthDays.map(() => ({ wch: 5.2 })),
+        { wch: 4.5 }, { wch: 4.5 }, { wch: 4.5 }, { wch: 4.5 },
+        { wch: 6 }, { wch: 7 }, { wch: 5 }, { wch: 7 }, { wch: 8 }, { wch: 15 }
+      ];
+      ws["!rows"] = [
+        { hpt: 28 },
+        ...staffList.map(() => ({ hpt: 21 }))
+      ];
+
       XLSX.utils.book_append_sheet(wb, ws, `Jadwal_${state.month}`);
-      XLSX.writeFile(wb, `Jadwal_ATLM_${state.month}.xlsx`);
+      XLSX.writeFile(wb, `Jadwal_ATLM_${state.month}.xlsx`, { cellStyles: true });
+    }
+
+    function exportSchedulePdfView() {
+      const monthDays = getAllDaysOfMonth(state.month);
+      const posByDate = {};
+      monthDays.forEach(d => computePositionsForDate(d.date, monthDays, posByDate));
+      const isBagianMode = state.viewMode === "bagian";
+
+      let staffList = state.staff.filter(s => !s.group.startsWith("MIKRO"));
+      if (state.viewMode === "mikro") {
+        staffList = state.staff.filter(s => s.group.startsWith("MIKRO"));
+      }
+
+      const codeColorCss = (code, isRed, isSat) => {
+        const c = normalizeShiftCode(code);
+        if (c === "P") return "background:#e0f2fe;color:#0c4a6e;font-weight:700;";
+        if (c === "S") return "background:#fef3c7;color:#78350f;font-weight:700;";
+        if (c === "M") return "background:#e0e7ff;color:#312e81;font-weight:700;";
+        if (c === "L") return "background:#dcfce7;color:#14532d;font-weight:700;";
+        if (c === "#") return "background:#ccfbf1;color:#115e59;font-weight:700;";
+        if (c === "B") return "background:#f3e8ff;color:#581c87;font-weight:700;";
+        if (["CT", "SKT", "IZN", "IB", "DL"].includes(c)) return "background:#ffe4e6;color:#9f1239;font-weight:700;";
+        if (isRed) return "background:#fff5f5;color:#991b1b;";
+        if (isSat) return "background:#fffbeb;color:#92400e;";
+        return "background:#ffffff;color:#1e293b;";
+      };
+
+      const headerDaysHtml = monthDays.map(d => {
+        const bg = d.isSundayOrHoliday ? "background:#fee2e2;color:#991b1b;" : (d.isSaturday ? "background:#fef3c7;color:#92400e;" : "background:#f8fafc;color:#1e293b;");
+        return `<th style="border:1px solid #cbd5e1;padding:3px 2px;text-align:center;min-width:24px;${bg}">
+          <div style="font-size:9px;font-weight:700;">${d.day}</div>
+          <div style="font-size:7.5px;">${d.dayName}</div>
+        </th>`;
+      }).join("");
+
+      const bodyRowsHtml = staffList.map((st, idx) => {
+        const mMetrics = getMonthlyStaffMetrics(st, state.month, monthDays);
+        const cumBal = getCumulativeLeaveBalance(st, state.month, false);
+        const saldoVal = cumBal.savingsBalance;
+        const saldoStr = saldoVal > 0 ? `+${saldoVal}` : `${saldoVal}`;
+
+        const cellsHtml = monthDays.map(d => {
+          const eff = getEffectiveShift(st, d.date, monthDays);
+          const val = isBagianMode
+            ? (["P", "S", "M"].includes(eff.code) ? (posByDate[d.date]?.[st.id] || eff.code) : eff.code)
+            : eff.code;
+          const hasNote = Boolean(eff.note) || (eff.overtimeHours || 0) > 0;
+          return `<td style="border:1px solid #cbd5e1;padding:3px 1px;text-align:center;font-size:8.5px;position:relative;${codeColorCss(eff.code, d.isSundayOrHoliday, d.isSaturday)}">
+            ${val}${hasNote ? `<span style="position:absolute;top:1px;right:1px;width:4px;height:4px;border-radius:999px;background:#be123c;"></span>` : ""}
+          </td>`;
+        }).join("");
+
+        return `<tr>
+          <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:8.5px;color:#475569;">${idx + 1}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px 6px;font-size:8.5px;white-space:nowrap;">
+            <div style="font-weight:700;color:#1e293b;">${st.shortName}</div>
+            <div style="font-size:7px;color:#64748b;">${st.group}</div>
+          </td>
+          ${cellsHtml}
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.cP}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.cS}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.cM}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.cL}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.hakL}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${saldoStr}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.cAbs}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.totalHours}j</td>
+          <td style="border:1px solid #cbd5e1;padding:3px;text-align:center;font-size:8.5px;font-weight:700;">${mMetrics.totalOvertime > 0 ? `+${mMetrics.totalOvertime}j` : "0"}</td>
+          <td style="border:1px solid #cbd5e1;padding:3px 4px;text-align:center;font-size:8px;font-weight:700;background:#f3e8ff;white-space:nowrap;">${cumBal.cumulativeOvertime}j → +${cumBal.overtimeEarnedL} L</td>
+        </tr>`;
+      }).join("");
+
+      const win = window.open("", "_blank");
+      if (!win) {
+        alert("Popup diblokir browser. Izinkan popup lalu klik Export PDF lagi.");
+        return;
+      }
+      win.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jadwal ATLM ${state.month}</title>
+  <style>
+    @page { size: A4 landscape; margin: 8mm; }
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #1e293b; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .hdr h1 { font-size: 13px; margin: 0; }
+    .hdr p { font-size: 9.5px; margin: 2px 0 0; color: #475569; }
+    table { width: 100%; border-collapse: collapse; }
+    .no-print { margin-bottom: 8px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()" style="padding:6px 12px;background:#7f1d1d;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;">Cetak / Simpan sebagai PDF</button>
+  </div>
+  <div class="hdr">
+    <div>
+      <h1>Matriks Jadwal ATLM — Periode ${state.month} (${state.viewMode.toUpperCase()})</h1>
+      <p>Keterangan: P=Pagi, S=Siang, M=Malam, L=Libur, B=Bintang, CT/SKT/IZN/IB/DL=Absen, titik merah=ada catatan/lembur</p>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr style="background:#364328;color:#fff;">
+        <th style="border:1px solid #cbd5e1;padding:4px;font-size:8.5px;">No</th>
+        <th style="border:1px solid #cbd5e1;padding:4px 6px;text-align:left;font-size:8.5px;">Nama Staf ATLM</th>
+        ${headerDaysHtml}
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">P</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">S</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">M</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">L</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Hak L</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Saldo L</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Abs</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Jam</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Lembur</th>
+        <th style="border:1px solid #cbd5e1;padding:3px;font-size:8px;">Kum. Lembur → L</th>
+      </tr>
+    </thead>
+    <tbody>${bodyRowsHtml}</tbody>
+  </table>
+</body>
+</html>`);
+      win.document.close();
+      setTimeout(() => win.print(), 250);
     }
 
     function exportJsonBackup() {
